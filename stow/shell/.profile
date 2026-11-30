@@ -134,12 +134,6 @@ unset file
 [ -s "$HOME/.bun/_bun" ] && source "$HOME/.bun/_bun"
 
 # ================================================================
-# Upgrade, aka. update, selected packages.
-# ================================================================
-# echo ".profile > Update gh-copilot with gh..."
-# gh extension upgrade gh-copilot
-
-# ================================================================
 # Start SSH agent to Avoid Typing Github Password
 # ================================================================
 # DISABLED: this block used to start `ssh-agent` and call `ssh-add` on every
@@ -149,7 +143,7 @@ unset file
 #
 # Replaced with gcr-ssh-agent (from the `gcr-4` package, already installed),
 # enabled via `systemctl --user enable gcr-ssh-agent.socket` in
-# scripts/setup_main.sh. The `SSH_AUTH_SOCK` export lives in `.exports`.
+# scripts/setup_services.sh. The `SSH_AUTH_SOCK` export lives in `.exports`.
 # PAM unlocks the login keyring at SDDM login, so the key passphrase is
 # retrieved automatically after being saved once via seahorse/GUI askpass.
 # See https://wiki.archlinux.org/title/GNOME/Keyring#SSH_keys

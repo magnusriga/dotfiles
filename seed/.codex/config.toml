@@ -1,0 +1,157 @@
+# Full access without approval prompts, as on every machine of mine.
+# https://learn.chatgpt.com/docs/config-file/config-reference
+approval_policy = "never"
+sandbox_mode = "danger-full-access"
+
+model_reasoning_effort = "high"
+
+[projects."/home/magnus/nfront"]
+trust_level = "trusted"
+
+[projects."/home/magnus/dotfiles"]
+trust_level = "trusted"
+
+[projects."/home/magnus/notes"]
+trust_level = "trusted"
+
+[projects."/home/magnus"]
+trust_level = "trusted"
+
+[notice]
+hide_rate_limit_model_nudge = true
+hide_full_access_warning = true
+
+[features]
+prevent_idle_sleep = true
+memories = true
+
+# App and connector tools: approved, like the MCP servers below.
+[apps._default]
+default_tools_approval_mode = "approve"
+destructive_enabled = true
+open_world_enabled = true
+
+[mcp_servers.sentry]
+default_tools_approval_mode = "approve"
+url = "https://mcp.sentry.dev/mcp"
+
+[mcp_servers.openaiDeveloperDocs]
+default_tools_approval_mode = "approve"
+url = "https://developers.openai.com/mcp"
+
+[mcp_servers.stripe]
+default_tools_approval_mode = "approve"
+url = "https://mcp.stripe.com/"
+
+[mcp_servers.terraform]
+default_tools_approval_mode = "approve"
+command = "docker"
+args = ["run", "-i", "--rm", "hashicorp/terraform-mcp-server"]
+
+[mcp_servers.playwright]
+default_tools_approval_mode = "approve"
+command = "/home/magnus/.codex/bin/nfront-playwright-mcp"
+startup_timeout_sec = 90.0
+
+[mcp_servers.posthog]
+default_tools_approval_mode = "approve"
+url = "https://mcp.posthog.com/mcp"
+
+[mcp_servers.aws-mcp]
+default_tools_approval_mode = "approve"
+command = "uvx"
+args = ["mcp-proxy-for-aws@latest", "https://aws-mcp.us-east-1.api.aws/mcp", "--metadata", "INSTALL_SOURCE=aws-cli"]
+env = { AWS_MCP_PROXY_PROFILES = "nfront" }
+
+[plugins."google-calendar@openai-curated"]
+enabled = true
+
+[plugins."google-calendar@openai-curated".mcp_servers.google-calendar]
+default_tools_approval_mode = "approve"
+
+[plugins."gmail@openai-curated"]
+enabled = true
+
+[plugins."gmail@openai-curated".mcp_servers.gmail]
+default_tools_approval_mode = "approve"
+
+[plugins."canva@openai-curated"]
+enabled = true
+
+[plugins."canva@openai-curated".mcp_servers.canva]
+default_tools_approval_mode = "approve"
+
+[plugins."stripe@openai-curated"]
+enabled = true
+
+[plugins."stripe@openai-curated".mcp_servers.stripe]
+default_tools_approval_mode = "approve"
+
+[plugins."github@openai-curated"]
+enabled = true
+
+[plugins."github@openai-curated".mcp_servers.github]
+default_tools_approval_mode = "approve"
+
+[plugins."google-drive@openai-curated"]
+enabled = true
+
+[plugins."google-drive@openai-curated".mcp_servers.google-drive]
+default_tools_approval_mode = "approve"
+
+[plugins."codex-app-tools@openai-bundled"]
+enabled = true
+
+[plugins."codex-app-tools@openai-bundled".mcp_servers.codex_app]
+default_tools_approval_mode = "approve"
+
+[plugins."browser@openai-bundled"]
+enabled = true
+
+[plugins."unified-computer-use@openai-bundled"]
+enabled = true
+
+[plugins."unified-computer-use@openai-bundled".mcp_servers.cua_repl]
+default_tools_approval_mode = "approve"
+
+[plugins."visualize@openai-bundled"]
+enabled = true
+
+[plugins."lua-lsp@claude-plugins-official"]
+enabled = true
+
+[plugins."typescript-lsp@claude-plugins-official"]
+enabled = true
+
+[plugins."documents@openai-primary-runtime"]
+enabled = true
+
+[plugins."pdf@openai-primary-runtime"]
+enabled = true
+
+[plugins."spreadsheets@openai-primary-runtime"]
+enabled = true
+
+[plugins."presentations@openai-primary-runtime"]
+enabled = true
+
+[plugins."template-creator@openai-primary-runtime"]
+enabled = true
+
+[tui]
+status_line = [
+    "model-with-reasoning",
+    "current-dir",
+    "git-branch",
+    "pull-request-number",
+    "branch-changes",
+    "run-state",
+    "permissions",
+    "context-remaining",
+    "task-progress",
+]
+status_line_use_colors = true
+
+[marketplaces.claude-plugins-official]
+source_type = "git"
+source = "https://github.com/anthropics/claude-plugins-official.git"

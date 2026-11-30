@@ -1,0 +1,19 @@
+# Chrome with remote debugging on 127.0.0.1:9222 and its own profile, used by coding agents.
+# - Not enabled: it needs the display, so the Hyprland session starts it once the
+#   compositor has exported `WAYLAND_DISPLAY` to systemd (`hypr/hyprland.lua`).
+#   `~/.codex/bin/ensure-nfront-codex-chrome` starts it on demand as well.
+# - Restarted after a crash, but only five times a minute: after logout there is
+#   no display, and the user manager lives on (lingering), so it must give up.
+# - `--remote-allow-origins=*`: lets debugging clients that send an `Origin`
+#   header connect. The port only listens on 127.0.0.1.
+
+[Unit]
+Description=nFront Codex Chrome CDP profile
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+ExecStart=/opt/google/chrome/chrome --remote-debugging-address=127.0.0.1 --remote-debugging-port=9222 --remote-allow-origins=* --user-data-dir=%h/.cache/nfront-codex-chrome --class=CodexChrome --no-first-run --no-default-browser-check --start-maximized --window-size=1600,1000 http://nfrontacademy.localhost:3001/crm/admin/records/deals
+Restart=on-failure
+RestartSec=2

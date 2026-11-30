@@ -1,4 +1,6 @@
--- desc: matching survives DP port shuffles across reboots.
+-- Rules match monitors by description (`desc:`), so each rule follows its
+-- panel across machines and survives DP port shuffles across reboots.
+-- Any other output falls through to the generic rule at the bottom.
 -- Layout L->R: LG (portrait), BenQ, laptop.
 -- https://wiki.hypr.land/Configuring/Basics/Monitors/
 
@@ -19,16 +21,18 @@ hl.monitor({
   sdrbrightness = 1.5,
 })
 
+-- Framework Laptop 13 internal panel (2880x1920).
 hl.monitor({
-  output = "eDP-1",
+  output = "desc:BOE NE135A1M-NY1",
   mode = "preferred",
-  position = "4000x0",
+  position = "auto",
   scale = 1.6,
 })
 
+-- Every other monitor: Hyprland picks position and scale.
 hl.monitor({
   output = "",
   mode = "preferred",
   position = "auto",
-  scale = 1.6,
+  scale = "auto",
 })

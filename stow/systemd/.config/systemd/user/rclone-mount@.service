@@ -1,0 +1,25 @@
+# Mounts rclone remote `%i:` at `~/google-drive/%i`, e.g. `rclone-mount@personal.service`.
+# - Skipped, not failed, until rclone has the remote (created by `scripts/setup_signin.sh`).
+# - `Restart=on-failure`: rclone exits when it cannot fetch a token, e.g. when the
+#   network is not up yet at login, systemd then retries until the mount succeeds.
+# - `Type=notify`: unit is started once the mountpoint is ready.
+# https://rclone.org/commands/rclone_mount/#rclone-as-unix-mount-helper
+
+[Unit]
+Description=rclone mount of %i: at ~/google-drive/%i
+ConditionPathExists=%E/rclone/rclone.conf
+
+[Service]
+Type=notify
+ExecCondition=/usr/bin/sh -c '/usr/bin/rclone listremotes | /usr/bin/grep -qx "%i:"'
+ExecStartPre=/usr/bin/mkdir -p %h/google-drive/%i %h/.tmp/google-drive/%i
+ExecStart=/usr/bin/rclone mount %i: %h/google-drive/%i \
+  --vfs-cache-mode full --vfs-cache-max-age 2y --dir-cache-time 2y \
+  --vfs-refresh --vfs-write-back 1s --transfers 8 \
+  --cache-dir %C/google-drive/%i --temp-dir %h/.tmp/google-drive/%i
+ExecStop=/usr/bin/fusermount3 -u %h/google-drive/%i
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=default.target

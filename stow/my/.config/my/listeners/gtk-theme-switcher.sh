@@ -36,13 +36,13 @@ apply_theme() {
 
   if [ "$THEME_PREF" -eq 1 ]; then
     echo "Detected dark theme preference (gtk-application-prefer-dark-theme=1). Applying dark matugen theme..."
-    "$HOME/.local/bin/matugen" image "$(cat ~/.cache/my/hyprland-dotfiles/current_wallpaper)"
+    matugen image "$(cat ~/.cache/my/hyprland-dotfiles/current_wallpaper)"
 
     "$HOME/.config/nwg-dock-hyprland/launch.sh" &
     "$HOME/.config/waybar/launch.sh" &
   elif [ "$THEME_PREF" -eq 0 ]; then
     echo "Detected light theme preference (gtk-application-prefer-dark-theme=0). Applying light matugen theme..."
-    "$HOME/.local/bin/matugen" image "$(cat ~/.cache/my/hyprland-dotfiles/current_wallpaper)" -m "light"
+    matugen image "$(cat ~/.cache/my/hyprland-dotfiles/current_wallpaper)" -m "light"
 
     "$HOME/.config/nwg-dock-hyprland/launch.sh" &
     "$HOME/.config/waybar/launch.sh" &

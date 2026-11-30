@@ -1,0 +1,3 @@
+# Global git ignore, read from git's default location (`$XDG_CONFIG_HOME/git/ignore`).
+# Claude Code adds its machine-local settings file here.
+**/.claude/settings.local.json

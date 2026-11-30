@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+home_dir="$HOME"
+user_id="$(id -u)"
+runtime_dir="${XDG_RUNTIME_DIR:-/run/user/${user_id}}"
+host="${NFRONT_CODEX_CHROME_HOST:-127.0.0.1}"
+port="${NFRONT_CODEX_CHROME_PORT:-9222}"
+profile="${NFRONT_CODEX_CHROME_PROFILE:-${home_dir}/.cache/nfront-codex-chrome}"
+start_url="${NFRONT_CODEX_CHROME_START_URL:-http://nfrontacademy.localhost:3001/crm/admin/records/deals}"
+chrome="${NFRONT_CODEX_CHROME_BIN:-/opt/google/chrome/chrome}"
+log_dir="${NFRONT_CODEX_CHROME_LOG_DIR:-${home_dir}/.cache/nfront-codex-chrome}"
+endpoint="http://${host}:${port}/json/version"
+service_name="${NFRONT_CODEX_CHROME_SERVICE:-nfront-codex-chrome.service}"
+
+is_listening() {
+  curl --silent --fail --max-time 1 "$endpoint" >/dev/null
+}
+
+if is_listening; then
+  exit 0
+fi
+
+mkdir -p "$profile" "$log_dir"
+log_file="$log_dir/chrome.log"
+
+start_chrome_directly() {
+  chrome_args=(
+    --remote-debugging-address="$host"
+    --remote-debugging-port="$port"
+    --user-data-dir="$profile"
+    --class=CodexChrome
+    --no-first-run
+    --no-default-browser-check
+    --remote-allow-origins=*
+    --start-maximized
+    --window-size=1600,1000
+  )
+
+  if [ -z "${DISPLAY:-}" ] && [ -z "${WAYLAND_DISPLAY:-}" ]; then
+    chrome_args+=(--headless=new --disable-gpu)
+  fi
+
+  setsid -f "$chrome" "${chrome_args[@]}" "$start_url" >>"$log_file" 2>&1
+}
+
+if command -v systemctl >/dev/null 2>&1; then
+  export XDG_RUNTIME_DIR="$runtime_dir"
+  export DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=${runtime_dir}/bus}"
+
+  systemctl --user import-environment DISPLAY WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE DBUS_SESSION_BUS_ADDRESS >/dev/null 2>&1 || true
+
+  if systemctl --user start "$service_name" >>"$log_file" 2>&1; then
+    :
+  else
+    printf '%s systemd start failed, launching Chrome directly.\n' "$(date --iso-8601=seconds)" >>"$log_file"
+    start_chrome_directly
+  fi
+else
+  start_chrome_directly
+fi
+
+for _ in {1..60}; do
+  if is_listening; then
+    exit 0
+  fi
+  sleep 0.5
+done
+
+if pgrep -f -- "--remote-debugging-port=${port}" >/dev/null; then
+  printf 'Chrome process exists but %s is not responding.\n' "$endpoint" >&2
+else
+  printf 'No Chrome process was found for remote debugging port %s.\n' "$port" >&2
+fi
+
+printf 'Codex Chrome did not become available at %s.\n' "$endpoint" >&2
+if command -v systemctl >/dev/null 2>&1; then
+  systemctl --user status "$service_name" --no-pager >&2 || true
+fi
+tail -n 80 "$log_file" >&2 || true
+exit 1

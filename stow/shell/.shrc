@@ -126,19 +126,6 @@
 . "$HOME/.aliases"
 
 # ================================================================
-# Set up shell integration for Wezterm.
-# Enables scrollback to start of earlier command,
-# selecting output of previous commands, etc.
-# PATH is already set up in .zprofile > .profile.
-# WARNING: Adds small noticable delay.
-# ================================================================
-if [[ -f $WEZTERM_HOME/shell-integration/wezterm.sh &&
-  ${TERM_PROGRAM} == WezTerm ]]; then
-  [[ -n "$SHELL_DEBUG" ]] && echo "Sourcing Wezterm shell integration..."
-  source "$WEZTERM_HOME/shell-integration/wezterm.sh"
-fi
-
-# ================================================================
 # Add custom fzf settings.
 # Could be set in .profile, since exported shell variables,
 # aka. environment variables, are inherited by non-login shells
@@ -247,7 +234,7 @@ _fzf_comprun() {
   # cd) fzf --preview "eza $EZA_OPTIONS {} | head -200' "$@" ;;
   cd) fzf --preview "eza $EZA_OPTIONS {}" "$@" ;;
   export | unset) fzf --preview "eval 'echo \$'{}" "$@" ;;
-  ssh) fzf --preview 'dog {}' "$@" ;;
+  ssh) fzf --preview 'doggo {}' "$@" ;;
   *) fzf --preview 'bat -n --color=always {}' "$@" ;;
   esac
 }

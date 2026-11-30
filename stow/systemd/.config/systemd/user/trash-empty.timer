@@ -1,0 +1,9 @@
+[Unit]
+Description=Daily removal of trashed files older than 30 days
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -1,298 +1,227 @@
 #!/usr/bin/env bash
 
 # ==========================================================
-# Parse command line arguments
+# Single entry point: sets up a new Arch Linux or Ubuntu machine.
+#
+#   bash <(curl -fsSL https://raw.githubusercontent.com/magnusriga/dotfiles/main/scripts/bootstrap.sh)
+#
+# or, from a clone: `~/dotfiles/scripts/bootstrap.sh [-u <user>]`.
+#
+# - Runs from anywhere: as root, as any other user, or as the target user.
+#   The machine is set up for the target user (default `magnus`, `-u` to
+#   change), who is created when missing. The run then continues as that user.
+# - Executed, not sourced. Safe to re-run: every step is idempotent.
+# - Asks for the sudo password (unless root) and, for a new user, that user's
+#   password. Then needs no input. The sign-in step (`setup_signin.sh`) opens
+#   by itself at the first graphical login after the reboot.
+# - Required steps stop the run when they fail. Optional steps (downloads
+#   from third parties) are reported at the end and do not fail the run,
+#   re-run to retry them.
 # ==========================================================
-TARGET_USERNAME="nfu"  # Default username
-FORCE_FLAG=""
+set -Eeuo pipefail
 
-while [[ $# -gt 0 ]]; do
-  case $1 in
-    -u)
-      TARGET_USERNAME="$2"
-      shift 2
-      ;;
-    --force|-f)
-      FORCE_FLAG="true"
-      shift
-      ;;
-    *)
-      echo "Unknown option: $1"
-      echo "Usage: $0 [-u username] [--force|-f]"
-      return 1
-      ;;
+REPO_URL="https://github.com/magnusriga/dotfiles.git"
+
+# Agent memory and tool trust are keyed to `/home/magnus/nfront`.
+TARGET_USER="magnus"
+while getopts "u:" option; do
+  case "$option" in
+  u) TARGET_USER="$OPTARG" ;;
+  *)
+    echo "Usage: $0 [-u <user>]" >&2
+    exit 1
+    ;;
   esac
 done
+[ "$(id -u "$TARGET_USER" 2>/dev/null || echo 1000)" -ne 0 ] || {
+  echo "ERROR: The target user must not be root." >&2
+  exit 1
+}
 
-echo "Running bootstrap.sh as $(whoami), with HOME $HOME and USER $USER."
-echo "Target username: $TARGET_USERNAME"
-
-# ==========================================================
-# Setup Script Overview.
-# ==========================================================
-# ----------------------------------------------------------
-# Files needing sudo, run before target user exists.
-# ----------------------------------------------------------
-# - bootstrap
-# - setup_user
-#
-# ----------------------------------------------------------
-# Files run by target user (use $HOME, $USER, populate home directory),
-# sourced in this order by `setup_main`.
-# ----------------------------------------------------------
-# - setup_distro (exports `DISTRO`), setup_helpers
-# - setup_directories
-# - setup_packages (also run as root in Docker build), setup_packages_aur (Arch)
-# - setup_packages_cargo, setup_packages_manual
-# - setup_zsh
-# - setup_nvm (Ubuntu), setup_bun
-# - setup_fonts
-# - setup_yazi
-# - setup_symlinks
-# - print_versions
-# - post_setup (run by `bootstrap` after `setup_main`)
-#
-# ==========================================================
-
-# ==========================================================
-# Exit if not run from Bash, since script relies on
-# environment variable `BASH_SOURCE`.
-# ==========================================================
-[[ -z ${BASH_SOURCE[0]} ]] && echo "Please re-run from bash, exiting..." && return
-
-# ==========================================================
-# Get Script Path.
-# ==========================================================
-# $0 only works when script is run with shell, e.g. bash foo.sh,
-# not when script is sourced, e.g. source foo.sh.
-# SCRIPT=$(realpath "$BASH_SOURCE || $0")
-# SCRIPT_PATH=$(dirname "$SCRIPT")
-# echo "SCRIPT_PATH is $SCRIPT_PATH."
-SCRIPTPATH="$(
-  cd -- "$(dirname "${BASH_SOURCE[0]}")" >/dev/null 2>&1 || return
-  pwd -P
-)/"
-
-# ==========================================================
-# Change directory to path of current script,
-# to execute other scripts with relative path.
-# ==========================================================
-echo "cd to SCRIPTPATH: $SCRIPTPATH"
-cd "$SCRIPTPATH" || return
-
-# ==========================================================
-# Ensure `dotfiles` repo is up-to-date, if not Docker.
-# Docker: `dotfiles` and `nfront` are bind-mounted from host.
-# ==========================================================
-[ ! -f /.dockerenv ] && [ -z "$DOCKER_BUILD" ] && git pull origin main
-
-# ==========================================================
-# Ensure `nfront` repo is up-to-date, if not Docker.
-# Docker: `dotfiles` and `nfront` are bind-mounted from host.
-# ==========================================================
-if [ ! -f /.dockerenv ] && [ -z "$DOCKER_BUILD" ]; then
-  if [ -d "$HOME/nfront" ]; then
-    echo "Updating nfront repository..."
-    if ! git -C "$HOME/nfront" pull origin main; then
-      echo "ERROR: Failed to update nfront repository. Please ensure SSH keys are set up correctly."
-      return 1
-    fi
-  else
-    echo "Cloning nfront repository..."
-    if ! git clone git@github.com:magnusriga/nfront.git "$HOME/nfront"; then
-      echo "ERROR: Failed to clone nfront repository. Please ensure SSH keys are set up correctly."
-      return 1
-    fi
+# Only Arch Linux and Ubuntu are supported, checked before anything is changed.
+os_id=$(. /etc/os-release && echo "$ID")
+case "$os_id" in
+arch | archarm | ubuntu) ;;
+*)
+  echo "ERROR: Unsupported distribution '$os_id', only Arch Linux and Ubuntu are supported." >&2
+  exit 1
+  ;;
+esac
+# Ubuntu: 26.04 is the first release whose repositories hold the desktop packages.
+if [ "$os_id" = "ubuntu" ]; then
+  ubuntu_version=$(. /etc/os-release && echo "$VERSION_ID")
+  if dpkg --compare-versions "$ubuntu_version" lt 26.04; then
+    echo "ERROR: Ubuntu $ubuntu_version is not supported, 26.04 or later is needed." >&2
+    exit 1
   fi
 fi
 
-function doIt() {
-  # ==========================================================
-  # Check if Scripts is Sourced or Executed.
-  # ==========================================================
-  # If $BASH_SOURCE is equal to $0,
-  # script is executed directly from shell, i.e. executed in bash sub-process,
-  # otherwise, if $0 is e.g. -bash, script is being sourced,
-  # i.e. run in current shell's process.
-  # [[ $BASH_SOURCE = $0 ]] && exit 1 || return
+# Directory of this script when it runs from a clone, empty when piped (e.g. from `curl`).
+CLONE_DIR=""
+if [ -f "${BASH_SOURCE[0]:-}" ] && [ -f "$(dirname "${BASH_SOURCE[0]}")/lib.sh" ]; then
+  CLONE_DIR="$(cd -- "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
+fi
 
-  # ==========================================================
-  # Save top-level `dotfiles` path.
-  # ==========================================================
-  ROOTPATH="$(cd -- "$SCRIPTPATH/.." >/dev/null 2>&1 && pwd -P)"
-  echo "ROOTPATH is $ROOTPATH."
-
-  # ==========================================================
-  # Setup manual symlinks needed during installation,
-  # as `stow` is not yet installed.
-  # ==========================================================
-  # Link `pacman.conf`, used by `pacman`.
-  sudo rm -f /etc/pacman.conf
-  if [ -n "$DOCKER_BUILD" ]; then
-    # In Docker build, use the pacman.conf from `host/docker` directory.
-    sudo ln -s "${ROOTPATH}/host/docker/pacman.conf" /etc
+# Run a command as root: directly when root, through `sudo` otherwise.
+function as_root() {
+  if [ "$(id -u)" -eq 0 ]; then
+    "$@"
   else
-    # In normal setup, use the pacman.conf from `etc` directory.
-    sudo ln -s "${ROOTPATH}/etc/pacman.conf" /etc
-  fi
-
-  # Link `logind.conf.d/no-poweroff-key.conf`, drop-in override for
-  # systemd-logind that ignores KEY_POWER (some keyboards send it on Fn+Esc
-  # and would otherwise trigger an immediate shutdown).
-  sudo mkdir -p /etc/systemd/logind.conf.d
-  sudo rm -f /etc/systemd/logind.conf.d/no-poweroff-key.conf
-  sudo ln -s "${ROOTPATH}/etc/systemd/logind.conf.d/no-poweroff-key.conf" /etc/systemd/logind.conf.d/
-
-  # Link `.stow-global-ignore`, used by `stow`.
-  rm -f "$HOME/.stow-global-ignore"
-  ln -s "${ROOTPATH}/stow/.stow-global-ignore" "$HOME"
-
-  # ==========================================================
-  # Set locale.
-  # ==========================================================
-  # Skip locale setup in Docker build, as it is already configured.
-  if [ ! -f /.dockerenv ] && [ -z "$DOCKER_BUILD" ]; then
-    echo "Setting locale to en_US.UTF-8."
-    sudo localectl set-locale LANG=en_US.UTF-8
-    unset LANG
-    # `/etc/profile.d/locale.sh` only exists on Arch, not Ubuntu.
-    [ -f /etc/profile.d/locale.sh ] && source /etc/profile.d/locale.sh
-  fi
-
-  # ==========================================================
-  # Setup user if it doesn't exist.
-  # ==========================================================
-  if ! id "nfu" &>/dev/null && [ -f "./setup_user.sh" ]; then
-    echo "Running: . ./setup_user.sh."
-    . ./setup_user.sh
-    echo "New user created, restart shell as new user and re-run script."
-    return
-  fi
-
-  # ==========================================================
-  # Run remaining setup scripts as target user.
-  # Switch manually to target user, before running this file again.
-  # ==========================================================
-  if [ "$(whoami)" = "$TARGET_USERNAME" ] && [ -f "./setup_main.sh" ]; then
-    # Remove `/usr/local/share/man`, which symlinks to empty `/usr/local/man` on Arch Linux,
-    # as it blocks `setup_packages_manual.sh` > `stow nvim`.
-    sudo rm -rf /usr/local/share/man
-
-    echo "Running: . ./setup_main.sh."
-    . ./setup_main.sh
-
-    # ==========================================================
-    # `stow` and symlink system-level files.
-    # ==========================================================
-    # `sshd_config`, used when ssh'ing into this machine | container.
-    echo "Stowing /etc/ssh/sshd_config, from dotfiles."
-    sudo rm -f /etc/ssh/sshd_config
-    sudo stow --no-folding -vv -d "$SCRIPTPATH"/../etc -t /etc/ssh ssh
-
-    # Ensure SSH config symlinks to dotfiles.
-    # Docker: `compose.sh` ensures same symlink on host.
-    if [ ! -L "$HOME"/.ssh/config ]; then
-      echo "Symlinking: ~/.ssh/config --> ~/dotfiles/host/.ssh/config."
-      if [ -f "$HOME"/.ssh/config ]; then
-        mv "$HOME"/.ssh/config "$HOME"/.ssh/config.backup
-      fi
-      ln -s "$HOME"/dotfiles/host/.ssh/config "$HOME"/.ssh/config
-    fi
-
-    # ==========================================================
-    # `stow` user-level files.
-    # - Run `stow -d "$HOME/dotfiles" -t "$HOME"` after installing packages,
-    #   to avoid symlinked `.config` folders, e.g. $HOME/.config/eza,
-    #   being overwritten by install scripts that create e.g. $HOME/.config/eza.
-    # - Uses configuration `dotfiles/.stowrc`, which excludes certain directories.
-    # - Stow is not ignoring top-level dotfiles, like `.git` because of this file,
-    #   instead `stow *` expands to all files and directories in folder except hidden ones,
-    #   i.e. those starting at `.`.
-    # ==========================================================
-    # Remove existing dotfiles, not created by `stow`.
-    rm -rf ~/{.gitconfig,.bash*,.profile,.zshrc}
-
-    echo "Running: stow -vv -d $SCRIPTPATH/../stow -t $HOME *"
-    cd "$SCRIPTPATH/../stow" || return
-    # shellcheck disable=SC2035
-    stow -vv -d "$SCRIPTPATH"/../stow -t "$HOME" *
-
-    # ==========================================================
-    # Start `sshd` with `systemd`, when not in Docker.
-    # ==========================================================
-    if [ ! -f /.dockerenv ] && [ -z "$DOCKER_BUILD" ]; then
-      echo "Starting, enabling (on boot), and re-starting, sshd service with systemd."
-      sudo systemctl start sshd
-      # Enable SSH service - service name differs between distros
-      if [ "$DISTRO" = "arch" ]; then
-        sudo systemctl enable sshd  # Arch uses 'sshd'
-      else
-        sudo systemctl enable ssh   # Ubuntu/Debian uses 'ssh'
-      fi
-      sudo systemctl reload sshd  # Keep running, reload config files.
-      sudo systemctl restart sshd # Start + stop, safer than reload.
-    fi
-
-    # ==========================================================
-    # Set ZSH as default shell.
-    # ==========================================================
-    # Force ZSH verison from pacman.
-    local which_zsh="/usr/bin/zsh"
-    local current_shell
-    current_shell=$(getent passwd "$USER" | cut -d: -f7)
-
-    if [ "$current_shell" != "$which_zsh" ]; then
-      echo 'Setting ZSH as default shell for current user...'
-      if ! sudo cat /etc/shells | grep -q "${which_zsh}"; then
-        echo "Adding ${which_zsh} to /etc/shells."
-        echo "${which_zsh}" | sudo tee -a /etc/shells 1>/dev/null
-      fi
-      sudo chsh -s "${which_zsh}" "$USER"
-      export SHELL="${which_zsh}"
-      echo "Updated SHELL environment variable to ${which_zsh}"
-    else
-      echo "ZSH is already the default shell for current user."
-    fi
-    unset which_zsh current_shell
-
-    # ==========================================================
-    # Delete old user.
-    # ==========================================================
-    # if [[ -n "$(id -un $CURRENT_USER)" && "$(id -un $CURRENT_USER)" != $USERNAME && "$(id -un $CURRENT_USER)" != 'root' ]]; then
-    # sudo userdel $CURRENT_USER
-    # rm -rf /home/$CURRENT_USER
-    # fi
-
-    # ==========================================================
-    # Do not run zsh scripts from here, as the Zsh commands are
-    # not reccognized by bash.
-    # ==========================================================
-
-    # ==========================================================
-    # Run post-setup script.
-    # ==========================================================
-    if [ -f "./post_setup.sh" ]; then
-      echo "Running: . ./post_setup.sh."
-      . ./post_setup.sh
-    fi
-
-    # ==========================================================
-    # Success messages and changing directory to $HOME.
-    # ==========================================================
-    echo "Installations and setup now done, restart shell to start using ZSH."
-    echo "Next: Manually authenticate tools, including gh auth login, :Copilot auth in nvim, and claude."
-    cd "$HOME" || return
+    sudo "$@"
   fi
 }
 
-if [ "$FORCE_FLAG" = "true" ]; then
-  doIt
-else
-  read -r -p "This may overwrite existing files in your home directory. Are you sure? (y/n) " -n 1
-  echo ""
-  if [[ $REPLY =~ ^[Yy]$ ]]; then
-    doIt
+# ==========================================================
+# Root access: one password prompt for the whole run.
+# ==========================================================
+if [ "$(id -u)" -ne 0 ]; then
+  command -v sudo >/dev/null || {
+    echo "ERROR: sudo is missing. Run this script as root instead." >&2
+    exit 1
+  }
+  # Nothing to ask when sudo is already passwordless (re-runs).
+  sudo -n true 2>/dev/null || sudo -v
+  # The first package installation can outlast sudo's timeout: keep it alive
+  # until the run continues as the target user, who has passwordless sudo.
+  while sudo -n true 2>/dev/null; do sleep 50; done &
+  SUDO_KEEPALIVE_PID=$!
+  trap 'kill "$SUDO_KEEPALIVE_PID" 2>/dev/null' EXIT
+fi
+
+# ==========================================================
+# Target user: created when missing, with a password chosen at the prompt.
+# ==========================================================
+if ! id "$TARGET_USER" &>/dev/null; then
+  as_root useradd --create-home --shell /bin/bash "$TARGET_USER"
+fi
+# `P` means a usable password is set. SDDM login needs one.
+if [ "$(as_root passwd --status "$TARGET_USER" | awk '{ print $2 }')" != "P" ]; then
+  if [ -t 0 ]; then
+    echo "Choose a password for $TARGET_USER:"
+    as_root passwd "$TARGET_USER"
+  else
+    echo "WARNING: No terminal to ask for a password. Set one before rebooting: passwd $TARGET_USER" >&2
   fi
 fi
 
-unset doIt
+# `sudo` and `git`, after the last question so nothing waits behind this step.
+if ! command -v sudo >/dev/null || ! command -v git >/dev/null; then
+  if command -v pacman >/dev/null; then
+    as_root pacman -Syu --noconfirm --needed sudo git
+  else
+    as_root apt-get update
+    as_root env DEBIAN_FRONTEND=noninteractive apt-get install -y sudo git
+  fi
+fi
+
+# Passwordless sudo for the target user (sudo ignores drop-in names containing a dot), drop-in validated with `visudo` before it is installed.
+# Also needed at runtime: `hypr/scripts/wallpaper.sh` syncs the login wallpaper with `sudo -n`.
+sudoers_tmp=$(mktemp)
+printf '%s ALL=(ALL:ALL) NOPASSWD: ALL\n' "$TARGET_USER" >"$sudoers_tmp"
+as_root visudo -cf "$sudoers_tmp" >/dev/null
+as_root install -m 0440 -o root -g root "$sudoers_tmp" "/etc/sudoers.d/10-dotfiles-${TARGET_USER//./_}"
+rm -f "$sudoers_tmp"
+
+# User manager of the target user, so its units can be enabled without a login
+# session (`XDG_RUNTIME_DIR` is set in `lib.sh`). Lingering also keeps the
+# Google Drive mounts and the agents' services independent of the desktop session.
+if [ -d /run/systemd/system ]; then
+  as_root loginctl enable-linger "$TARGET_USER"
+  as_root systemctl start "user@$(id -u "$TARGET_USER").service"
+fi
+
+# ==========================================================
+# Continue as the target user, from the clone in that user's home.
+# ==========================================================
+TARGET_HOME=$(getent passwd "$TARGET_USER" | cut -d: -f6)
+if [ "$(id -un)" != "$TARGET_USER" ] || [ "$CLONE_DIR" != "$(realpath -m "$TARGET_HOME/dotfiles")" ]; then
+  # Home directories are private: only root can look inside another user's.
+  if ! as_root test -d "$TARGET_HOME/dotfiles"; then
+    if [ -n "$CLONE_DIR" ]; then
+      as_root cp -a "$CLONE_DIR" "$TARGET_HOME/dotfiles"
+      as_root chown -R "$TARGET_USER": "$TARGET_HOME/dotfiles"
+    else
+      sudo -H -u "$TARGET_USER" git clone "$REPO_URL" "$TARGET_HOME/dotfiles"
+    fi
+  elif [ -z "$CLONE_DIR" ]; then
+    # Over HTTPS whatever `origin` is (the sign-in step switches it to SSH), so
+    # nothing is asked. A clone with its own changes is used as it is.
+    sudo -H -u "$TARGET_USER" env GIT_TERMINAL_PROMPT=0 git -C "$TARGET_HOME/dotfiles" pull --ff-only "$REPO_URL" main ||
+      echo "NOTE: $TARGET_HOME/dotfiles could not be updated (local changes?), it is used as it is."
+  elif [ "$CLONE_DIR" != "$(as_root realpath -m "$TARGET_HOME/dotfiles")" ]; then
+    echo "NOTE: $TARGET_HOME/dotfiles already exists and is the copy that runs, not $CLONE_DIR."
+  fi
+  # A clone that was cut off (power loss, kill) has no scripts: say so plainly.
+  as_root test -f "$TARGET_HOME/dotfiles/scripts/bootstrap.sh" || {
+    echo "ERROR: $TARGET_HOME/dotfiles is incomplete. Remove that directory and run this command again." >&2
+    exit 1
+  }
+  cd /
+  [ -z "${SUDO_KEEPALIVE_PID:-}" ] || kill "$SUDO_KEEPALIVE_PID" 2>/dev/null || true
+  exec sudo -H -u "$TARGET_USER" bash "$TARGET_HOME/dotfiles/scripts/bootstrap.sh" -u "$TARGET_USER"
+fi
+
+. "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+
+# ==========================================================
+# Step runner.
+# Each step is its own script, run in a child process.
+# ==========================================================
+FAILED_OPTIONAL_STEPS=()
+
+function required_step() {
+  log "[required] $1"
+  bash "$SCRIPTS_DIR/$1" || die "Step $1 failed, see the error above. Fix it and re-run $0."
+}
+
+function optional_step() {
+  log "[optional] $1"
+  bash "$SCRIPTS_DIR/$1" || {
+    warn "Step $1 failed, continuing."
+    FAILED_OPTIONAL_STEPS+=("$1")
+  }
+}
+
+# ==========================================================
+# Steps, in order.
+# ==========================================================
+# Locale, timezone, keymap.
+required_step setup_system.sh
+# Official repositories, including hardware-specific packages.
+required_step setup_packages.sh
+# Software the official repositories do not have. Each script skips itself
+# on the distribution it does not apply to.
+optional_step setup_packages_chatgpt.sh # Arch: OpenAI's repository.
+optional_step setup_packages_aur.sh     # Arch: AUR.
+optional_step setup_packages_cargo.sh  # Ubuntu: `cargo`.
+optional_step setup_packages_manual.sh # Ubuntu: vendor releases and installers.
+optional_step setup_nvm.sh             # Ubuntu: `node` through `nvm`.
+# Directories, `stow`, seeded config files.
+required_step setup_dotfiles.sh
+# Groups, system config, services, sshd, login shell, user units.
+required_step setup_services.sh
+# User-level tools and assets.
+optional_step setup_bun.sh
+optional_step setup_agents.sh
+optional_step setup_plugins.sh
+optional_step setup_fonts.sh
+
+# ==========================================================
+# Summary.
+# ==========================================================
+if [ "${#FAILED_OPTIONAL_STEPS[@]}" -gt 0 ]; then
+  log "Setup complete. Optional steps with something left: ${FAILED_OPTIONAL_STEPS[*]}."
+  echo "Their messages are above, usually a third-party download or package that is broken upstream."
+  echo "Re-run $0 any time to retry them."
+else
+  log "Setup complete."
+fi
+
+# The sign-in step belongs in the desktop session after the reboot: it needs a
+# browser, the keyring, the SSH agent and group `docker`.
+if [ "$DISTRO" = "arch" ]; then
+  log "Next: reboot and log in as $TARGET_USER. A terminal opens with the sign-in step."
+  echo "(If it does not, run: $SCRIPTS_DIR/setup_signin.sh)"
+else
+  log "Next: reboot, log in as $TARGET_USER and run the sign-in step: $SCRIPTS_DIR/setup_signin.sh"
+fi

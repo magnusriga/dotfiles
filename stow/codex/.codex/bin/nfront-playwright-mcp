@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+home_dir="$HOME"
+codex_home="${CODEX_HOME:-${home_dir}/.codex}"
+log_dir="${NFRONT_CODEX_CHROME_LOG_DIR:-${home_dir}/.cache/nfront-codex-chrome}"
+log_file="${log_dir}/playwright-mcp.log"
+
+mkdir -p "$log_dir"
+
+{
+  printf '%s starting playwright mcp wrapper\n' "$(date --iso-8601=seconds)"
+  printf 'HOME=%s CODEX_HOME=%s PATH=%s\n' "${HOME:-}" "${CODEX_HOME:-}" "${PATH:-}"
+} >>"$log_file" 2>&1
+
+"${codex_home}/bin/ensure-nfront-codex-chrome" >>"$log_file" 2>&1
+
+host="${NFRONT_CODEX_CHROME_HOST:-127.0.0.1}"
+port="${NFRONT_CODEX_CHROME_PORT:-9222}"
+timeout_action="${PLAYWRIGHT_MCP_TIMEOUT_ACTION:-10000}"
+runtime_dir="${codex_home}/mcp-runtime/playwright"
+
+mkdir -p "$runtime_dir"
+cd "$runtime_dir"
+
+exec bunx --silent @playwright/mcp@latest \
+  --cdp-endpoint "http://${host}:${port}" \
+  --shared-browser-context \
+  --caps vision,devtools \
+  --timeout-action "$timeout_action" \
+  "$@" 2>>"$log_file"

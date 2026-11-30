@@ -1,140 +1,73 @@
-# README
+# dotfiles
 
-## Setup Linux | Development Container
+Sets up a new Arch Linux or Ubuntu machine: packages, desktop (Hyprland, SDDM), services, configuration files and developer tools.
 
-### Host Pre-Requisites
+## New machine
 
-1. Install terminal.
-2. Install JetBrains Mono Nerd Font.
-3. Create SSH key: `ssh-keygen -t ed25519 -f "$HOME"/.ssh/magnusriga_ed25519`.
-4. Add SSH key to `magnusriga` GitHub.
-5. Add SSH key to agent: `ssh-add "$HOME"/.ssh/magnusriga_ed25519`.
-6. Install `git`:
-   a. Arch: `sudo pacman -Syu git`
-   b. Ubuntu: `sudo apt update && sudo apt upgrade -y && sudo apt install -y git`.
-7. Clone dotfiles: `git clone git@github.com:magnusriga/dotfiles.git "$HOME"/dotfiles`.
-8. Clone nfront: `git clone git@github.com:magnusriga/nfront.git`.
-9. Symlink SSH config: `ln -s "$HOME"/dotfiles/host/.ssh/config "$HOME"/.ssh/config`.
+Arch Linux, or Ubuntu 26.04 or later (earlier Ubuntu releases lack the desktop packages, the script stops with a message).
 
-### Normal (non-docker)
-
-Pre-Requisites: [Host Pre-Requisites](#host-pre-requisites)
-
-1. Create user: `. ~/dotfiles/scripts/bootstrap.sh`.
-2. Switch to new user: `nfu`.
-3. Clone dotfiles: `git clone git@github.com:magnusriga/dotfiles.git "$HOME"/dotfiles`.
-4. Re-run script to prepare machine: `. ~/dotfiles/scripts/bootstrap.sh`.
-
-### Docker
-
-Pre-Requisites: [Host Pre-Requisites](#host-pre-requisites)
-
-1. Build and access: `. ~/dotfiles/host/docker/manage-container.sh -b [-t ubuntu]`.
-2. Re-access: `ssh nfu-docker`.
-3. Everything else is automatic.
-
-### OrbStack Linux Machine
-
-Pre-Requisites: [Host Pre-Requisites](#host-pre-requisites)
-
-1. Enter machine with default user: `orb -m <machine>`.
-2. Install `git`:
-   a. Arch: `sudo pacman -Syu git`
-   b. Ubuntu: `sudo apt -y modernize-sources && sudo apt update && sudo apt upgrade -y && sudo apt install -y git`.
-3. Clone dotfiles: `git clone git@github.com:magnusriga/dotfiles.git "$HOME"/dotfiles`.
-4. Create user: `. ~/dotfiles/scripts/bootstrap.sh`.
-5. Set socket permissions:
-   a. `sudo chmod 766 /opt/orbstack-guest/run/*`
-   b. `sudo chmod 766 /opt/containerd`
-   c. Must be re-run every time OrbStack restarts.
-   d. Fixes ssh agent permission issues on new user.
-6. Switch to new user: `orb -m <machine> -u nfu`.
-7. Clone dotfiles: `git clone git@github.com:magnusriga/dotfiles.git "$HOME"/dotfiles`.
-8. Re-run script to prepare machine: `. ~/dotfiles/scripts/bootstrap.sh`.
-9. **HOST**:
-   a. Create SSH keys: `ssh-keygen -t ed25519 -f ~/.ssh/<user>-<machine>_ed25519`
-   b. Update SSH config:
+1. Install the OS. Any user will do, the hostname is chosen here. In the Arch installer, choose "Use Network Manager (default backend)" for the network: the bootstrap then leaves the network untouched.
+2. Boot the installed system and get online. With that installer option, Wi-Fi from the installation is not carried over: connect once with `nmtui`. A cable needs nothing.
+3. Open a terminal, as root or as any user with `sudo`, and run:
 
    ```bash
-   Host <user>-<machine>
-     HostName 198.19.249.136 # From OrbStack
-     Port 2222
-     User nfu
-     IdentityFile ~/.ssh/<user>-<machine>_ed25519
-     ForwardAgent yes
-     SendEnv TERM_PROGRAM
-     SendEnv DISPLAY
+   bash <(curl -fsSL https://raw.githubusercontent.com/magnusriga/dotfiles/main/scripts/bootstrap.sh)
    ```
 
-c. Add SSH key to agent: `ssh-add ~/.ssh/<user>-<machine>_ed25519`.
-d. Test SSH connection, with password: `ssh <user>-<machine>`.
-e. Copy SSH key to container: `ssh-copy-id -i ~/.ssh/<user>-<machine>_ed25519.pub <user>-<machine>`, with password `nfu`.
-f. Test SSH connection, with SSH agent: `ssh <user>-<machine>`.
-g. Copy terminfo to container: `infocmp -x | ssh <user>-<machine> -- tic -x -`.
+   Ubuntu without `curl`: `apt install -y curl` first.
 
-- General notes:
-  - Sometimes step (6) hangs first time, just try step (6) again.
-- OrbStack Linux machine notes:
-  - SSH agent is forwarded automatically to Linux machine.
-  - Thus: Skip above steps 1-5 inside Linux machine.
-  - But: Still need above pre-requisites on host machine.
-  - Alternative: Use Docker container for easy setup, see below.
-- If `ssh` fails:
-  - Log in to server with `orb`.
-  - Check permissions: `~/.ssh` has 700.
-  - Check permissions: `~/.ssh/authorization_keys` has 600, created with `ssh-copy-id`.
-  - Ensure SSH agent does not contain more keys than `MaxAuthTries` in `/etc/ssh/sshd_config`,
-    because SSH will never get to password prompt then.
+4. Answer the two questions that come right at the start, before anything is installed: the sudo password (unless root) and, when user `magnus` does not exist yet, a password for it. The script creates the user, gives it passwordless sudo and continues as that user in the same run. Nothing else is asked.
+5. Reboot and log in as `magnus`.
+6. A terminal opens by itself with the sign-in step. It waits until the network is up, then goes through GitHub (with a new SSH key), Doppler, Claude Code, Codex and Google Drive, clones the private repositories and sets up `~/nfront`. It also offers the sign-ins only some work needs (AWS, HCP Terraform, Docker Hub, GitHub Container Registry, opencode). It skips what is done, prints what is left to do by hand, and opens again at the next login until the first group is done. Besides the sign-ins themselves it asks for a passphrase for the new SSH key, which shared drive to mount, whether to turn SSH password login off (only where it was on before the setup), and at the end whether to open again at the next login. Ubuntu: start it by hand, `~/dotfiles/scripts/setup_signin.sh`.
 
-## Attach to Development Container
+The bootstrap can be repeated at any time: as `magnus` with `~/dotfiles/scripts/bootstrap.sh`, or as any other user with the one-line command above. Every step is idempotent.
 
-1. Start containers: `. ~/dotfiles/host/docker/manage-container.sh -u`.
-1. Enter development container, either:
-   a. `ssh nfu-docker`.
-   b. `. ~/dotfiles/host/docker/manage-container.sh -s`.
+The machine is set up for user `magnus` (`-u <user>` to change), with the work repository at `~/nfront`: agent memory, Doppler scopes and tool trust settings are keyed to `/home/magnus/nfront`.
 
-## Do NOT Use Docker Swarm Mode for Development Containers
+## What the bootstrap does
 
-- Docker swarm mode should not be used for development containers.
-- Containers are recreated when host restarts.
-- Therefore, do not use:
-  - `./.devcontainer/stack-build.sh -e dev`.
-  - `./.devcontainer/stack-deploy.sh -e dev`.
-- Instead, use `docker compose build` and `docker compose up`.
+`scripts/bootstrap.sh` runs the steps below in order, each as its own script. A failing required step stops the run. Failing optional steps (third-party downloads and packages) are listed at the end without failing the run, and are retried on the next run.
 
-## Post Setup Configuration
+| Step | Script | Required |
+| --- | --- | --- |
+| Target user (created when missing), passwordless sudo (validated drop-in), user manager (lingering), switch to that user | `bootstrap.sh` | yes |
+| Locale `en_US.UTF-8`, timezone `Europe/Oslo`, keymap `us` | `setup_system.sh` | yes |
+| Packages from the official repositories. CPU microcode, GPU drivers and kernel headers are chosen by detecting the hardware | `setup_packages.sh` | yes |
+| Arch: ChatGPT desktop app from OpenAI's repository | `setup_packages_chatgpt.sh` | no |
+| Arch: AUR packages through `yay` | `setup_packages_aur.sh` | no |
+| Ubuntu: tools apt does not have (`cargo`, vendor installers, `nvm`) | `setup_packages_cargo.sh`, `setup_packages_manual.sh`, `setup_nvm.sh` | no |
+| Directories, `stow`, seeded config files | `setup_dotfiles.sh` | yes |
+| Groups, files in `/etc`, SDDM theme, services, sshd, zsh as login shell, user units | `setup_services.sh` | yes |
+| `bun` global packages, Playwright browsers | `setup_bun.sh` | no |
+| Claude Code and its plugins | `setup_agents.sh` | no |
+| tmux, yazi, eza and delta plugins and themes | `setup_plugins.sh` | no |
+| Fonts no package provides | `setup_fonts.sh` | no |
+| Hyprland plugins (`hyprpm`): built at the first Hyprland login, as `hyprpm` needs a running session | `stow/hypr/.config/hypr/scripts/plugins.sh` | - |
+| Sign-ins, SSH key for GitHub, private repositories, Google Drive, `~/nfront` setup: in the desktop session after the reboot, opened by `stow/hypr/.config/hypr/scripts/signin.sh` | `setup_signin.sh` | - |
 
-- Transition `claude` to local install: `yes | claude migrate-installer`.
-- Login to `claude`: `claude`, then follow steps.
-- Login to `gh`: `gh auth login`, then follow steps.
-- Login to `Copilot` in Neovim, for shadow-text, i.e. smart auto-complete:
-  - `nvim`
-  - `:Copilot auth`
-  - Follow steps
+## Layout
 
-## Install and Run Pre-Commit Hooks
+| Path | What |
+| --- | --- |
+| `stow/<package>/` | Linked into `$HOME` with `stow --no-folding`, one package per application. Edit files here. |
+| `seed/` | Copied into `$HOME` once, never overwritten: config files that applications rewrite themselves (Claude Code and Codex settings, opencode, OBS, default applications). The agent settings give full access, and a Claude Code hook (`stow/claude/.claude/hooks/allow-permission-requests.sh`) answers the few prompts that mode still shows, so on a new machine no session waits on a permission prompt. Questions Claude asks on purpose and plan approval are still yours to answer. Change the live file, and copy it back here by hand when the change should reach new machines (never a rule that holds a token, password or signed URL). |
+| `etc/`, `usr/share/` | System files, installed as root-owned copies by `setup_services.sh` and `setup_sshd.sh` (sshd drop-in, logind, NetworkManager, netplan, SDDM theme). |
+| `usr/local/bin/` | `rpbcopy` and `rpbpaste` (clipboard over SSH), linked into `~/.local/bin` by `setup_dotfiles.sh`. `pbpaste-service` belongs to `host/mac`. |
+| `scripts/` | The bootstrap. `lib.sh` is sourced by every script. |
+| `host/mac/` | macOS settings, not used by the bootstrap. |
 
-- Not needed, automatic during `nfront` > `bun i`.
-- Before:
-  - Add hooks to `.git/hooks`, by running: `pre-commit install`
-  - Run added hooks on all files: `pre-commit run --all-files`
+This repository is public. Nothing secret belongs in it: no tokens, keys, `rclone.conf`, kubeconfigs, agent memory or customer names. Check `seed/` files for secrets before copying a live file back.
 
-## Running Production Containers
+## Notes
 
-- Not setup yet.
-
-### Preliminary Notes
-
-1. Build image from Linux (once): `./scripts/compose-build.sh -e prod`
-2. Deploy stack from Linux (every time we run container): `./scripts/stack-deploy.sh -e prod`
-3. Check by visiting: [localhost](http://localhost:3000)
-
-If `git clone` does not work:
-
-1. Host: `ssh-add -L`, to check public key in ssh-agent.
-2. Remote: `ssh-add -L`, to check it matches public key in ssh-agent in Host.
-
-Other Notes
-
-- Manually add name and email to `.gitconfig`: `. ~/dotfiles/_unused/setup_git_credentials.sh`.
-- Prompt slightly delayed due to `git_status`, remove git status to avoid.
+- **Hardware**: nothing is tied to one machine. Monitor rules match by monitor description with a generic fallback (`stow/hypr/.config/hypr/conf/monitors/default.lua`), keyboard backlight uses whichever device exists.
+- **Services**: enabled for the next boot, not started during the run, and SDDM is the display manager.
+- **Network**: where the OS installer already set up NetworkManager, nothing is changed. Otherwise NetworkManager takes over, because the desktop's network applet needs it: on Arch with standalone iwd it uses iwd as its Wi-Fi backend, so the Wi-Fi from the installation keeps working, and on Ubuntu Server netplan hands the devices to NetworkManager. systemd-networkd is then turned off. One exception: a static address set up through systemd-networkd is left exactly as installed, and NetworkManager is not enabled.
+- **sshd**: enabled, key-based login only, default port (`scripts/setup_sshd.sh`). The sign-in step copies every SSH key of your GitHub account into `~/.ssh/authorized_keys`, so any machine whose key is on GitHub can log in with nothing to copy by hand. Where sshd was already on with password login before the setup (a machine set up remotely), it is left that way, and the sign-in step asks before turning password login off.
+- **Arch**: once OpenAI's repository is in `pacman.conf` (for `chatgpt-bin`), every `pacman -Sy` needs that host to be reachable.
+- **Google Drive sign-in**: browser only, after the Doppler sign-in. Each remote uses its own Google OAuth client, read from Doppler project `dotfiles` (rclone's built-in client is being retired).
+- **Google Drive**: `rclone-mount@personal.service` and `rclone-mount@nfront-shared.service` (user units) mount the remotes under `~/google-drive` and retry until the network is up. `~/Documents` links into the personal drive.
+- **SSH hosts**: `~/.ssh/config` is tracked here and public. Hosts of your own go in `~/.ssh/config.local`, which it includes.
+- **SSH key**: the sign-in step creates a new key per machine, hands it to the SSH agent and uploads it to GitHub. No key is carried between machines.
+- **Ubuntu** (26.04 or later): gets the same steps. Limits: Ubuntu's Hyprland is older than the Lua configuration in `stow/hypr` needs, and Ubuntu has no packages for `hyprsunset`, `matugen`, `waypaper`, `hyprshade`, `gpu-screen-recorder`, Whispering, Zoom, Teams and the Catppuccin GTK theme, so the desktop is incomplete there.
+- **Checks**: `shellcheck -x scripts/*.sh` (configuration in `.shellcheckrc`).

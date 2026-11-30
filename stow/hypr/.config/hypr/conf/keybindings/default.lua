@@ -202,7 +202,8 @@ hl.bind("XF86AudioMicMute", hl.dsp.exec_cmd("pactl set-source-mute @DEFAULT_SOUR
 hl.bind("XF86Calculator", hl.dsp.exec_cmd("~/.config/hypr/settings/calculator.sh"), { description = "Open calculator" })
 hl.bind("XF86ScreenSaver", hl.dsp.exec_cmd("hyprlock"), { description = "Open screenlock" })
 
-hl.bind("code:238", hl.dsp.exec_cmd("brightnessctl -d chromeos::kbd_backlight s +10"), { description = "Increase keyboard brightness by 10%" })
-hl.bind("code:237", hl.dsp.exec_cmd("brightnessctl -d chromeos::kbd_backlight s 10-"), { description = "Reduce keyboard brightness by 10%" })
-hl.bind("SHIFT + XF86MonBrightnessUp", hl.dsp.exec_cmd("brightnessctl -d chromeos::kbd_backlight set +10%"), { description = "Increase keyboard brightness by 10%" })
-hl.bind("SHIFT + XF86MonBrightnessDown", hl.dsp.exec_cmd("brightnessctl -d chromeos::kbd_backlight set 10%-"), { description = "Reduce keyboard brightness by 10%" })
+-- Keyboard backlight: wildcard matches the device of any vendor (`chromeos::`, `tpacpi::`, `dell::`, ...).
+hl.bind("XF86KbdBrightnessUp", hl.dsp.exec_cmd("brightnessctl -d '*::kbd_backlight' set +10%"), { description = "Increase keyboard brightness by 10%" })
+hl.bind("XF86KbdBrightnessDown", hl.dsp.exec_cmd("brightnessctl -d '*::kbd_backlight' set 10%-"), { description = "Reduce keyboard brightness by 10%" })
+hl.bind("SHIFT + XF86MonBrightnessUp", hl.dsp.exec_cmd("brightnessctl -d '*::kbd_backlight' set +10%"), { description = "Increase keyboard brightness by 10%" })
+hl.bind("SHIFT + XF86MonBrightnessDown", hl.dsp.exec_cmd("brightnessctl -d '*::kbd_backlight' set 10%-"), { description = "Reduce keyboard brightness by 10%" })

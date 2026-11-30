@@ -17,7 +17,7 @@ export COLORTERM="truecolor"
 
 # ================================================================
 # SSH agent socket — provided by gcr-ssh-agent (gnome-keyring successor).
-# Enabled via `systemctl --user enable gcr-ssh-agent.socket` in setup_main.sh.
+# Enabled via `systemctl --user enable gcr-ssh-agent.socket` in scripts/setup_services.sh.
 # PAM unlocks the login keyring at SDDM login; the SSH key passphrase is
 # retrieved automatically after being saved once via seahorse.
 # See https://wiki.archlinux.org/title/GNOME/Keyring#SSH_keys
@@ -99,17 +99,10 @@ export VIM_HOME="$HOME/.vim"
 export VIM_SESSIONS="$HOME/.vim/sessions"
 
 # ================================================================
-# Export WEZTERM_HOME shell variable.
-# Subshells, e.g. non-login shells, inherit login shell's environment.
-# ================================================================
-export WEZTERM_HOME="$HOME/.local/share/wezterm"
-
-# ================================================================
 # Export GHOSTTY_RESOURCES_DIR environment variable.
 # Used for shell integrations, themes, and more.
 # ================================================================
-export GHOSTTY_HOME="${BUILD_HOME:-$HOME/build}/repositories/ghostty"
-# - Arch: `/usr/share/ghostty` (`pacman`). Ubuntu: `/usr/local/share/ghostty` (source build).
+# - `/usr/share/ghostty`: Ghostty from the distribution's package.
 # - Ghostty itself exports this variable for its child shells, which takes precedence.
 if [ -z "$GHOSTTY_RESOURCES_DIR" ]; then
   for ghostty_resources_dir in /usr/share/ghostty /usr/local/share/ghostty; do

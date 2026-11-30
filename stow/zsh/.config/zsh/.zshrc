@@ -120,7 +120,6 @@
 # - Needed to ensure correct `infocmp`, i.e. ghostty's,
 #   and to run ghostty shell integration.
 # - Passed automatically from client to server by SSH.
-# - Passed manually into docker container by `. ~/dotfiles/host/docker/compose.sh`.
 # - Thus, do not set here.
 # echo "Setting TERM to 'xterm-ghostty' manually, as Neovim termial otherwise uses 'xterm-256color'."
 # export TERM=xterm-ghostty
@@ -297,7 +296,7 @@ echo -e "\033]4;8;#5c6370\007"
 # ================================================================
 # `zsh-completions`.
 # - Arch: `pacman` installs into `/usr/share/zsh/site-functions`, already in `fpath`.
-# - Ubuntu: Cloned into `ZSH_HOME` by `setup_zsh.sh`.
+# - Ubuntu: Cloned into `ZSH_HOME` by `setup_packages_manual.sh`.
 if [[ -d "${ZSH_HOME:-$HOME/.local/share/zsh}/zsh-completions/src" ]]; then
   fpath=("${ZSH_HOME:-$HOME/.local/share/zsh}/zsh-completions/src" $fpath)
 fi
@@ -341,7 +340,7 @@ talosctl completion zsh > "${fpath[1]}/_talosctl"
 # ================================================================
 # `bun` Completions.
 # ================================================================
-[ -s "/home/magnus/.bun/_bun" ] && source "/home/magnus/.bun/_bun"
+[ -s "$BUN_INSTALL/_bun" ] && source "$BUN_INSTALL/_bun"
 
 # ================================================================
 # `claude code` LSP support.

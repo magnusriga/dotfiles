@@ -6,9 +6,8 @@
 -- https://wiki.hypr.land/Configuring/Basics/Autostart/
 
 hl.on("hyprland.start", function()
-  -- Load hyprpm plugins (HyprCapture, etc.) into the running compositor.
-  -- `enable` only marks state on disk — `reload` is what injects the .so.
-  hl.exec_cmd("hyprpm reload -n")
+  -- Install missing hyprpm plugins (first login), then load them into the running compositor.
+  hl.exec_cmd("~/.config/hypr/scripts/plugins.sh")
 
   -- Start Listeners, e.g. for gtk theme switches.
   hl.exec_cmd("~/.config/my/listeners.sh --startall")
@@ -27,6 +26,9 @@ hl.on("hyprland.start", function()
 
   -- Using hypridle to start hyprlock
   hl.exec_cmd("hypridle")
+
+  -- Sign-in step of the dotfiles setup, until it has completed once
+  hl.exec_cmd("~/.config/hypr/scripts/signin.sh")
 
   -- Start autostart cleanup
   hl.exec_cmd("~/.config/hypr/scripts/cleanup.sh")

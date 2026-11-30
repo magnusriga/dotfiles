@@ -34,14 +34,12 @@ hl.on("hyprland.start", function()
   hl.exec_cmd("wl-paste --type image --watch cliphist store")
 
   -- Whispering (voice-to-text) + wake its global shortcut after startup
-  hl.exec_cmd("env GDK_BACKEND=x11 GDK_DPI_SCALE=1.6 whispering")
+  -- Runs under XWayland, which does not scale: pass the focused monitor's scale.
+  -- Only when it is installed (AUR package).
+  hl.exec_cmd([[command -v whispering >/dev/null && GDK_BACKEND=x11 GDK_DPI_SCALE=$(hyprctl monitors -j | jq -r 'map(select(.focused))[0].scale') whispering]])
   hl.timer(function()
     hl.dispatch(hl.dsp.send_shortcut(whispering))
   end, { timeout = 5000, type = "oneshot" })
-
-  -- rclone mounts for Google Drive
-  hl.exec_cmd([[rclone mount nfront-shared: ~/google-drive/nfront-shared --daemon --volname "nfront-shared" --temp-dir ~/.tmp/google-drive/nfront-shared/ --cache-dir ~/.cache/google-drive/nfront-shared/ --vfs-cache-mode full --vfs-cache-max-age 2y --dir-cache-time 2y --vfs-refresh --vfs-write-back 1s --transfers 8 --log-file ~/.log/google-drive/nfront-shared/nfront-shared.log --log-level INFO]])
-  hl.exec_cmd([[rclone mount personal: ~/google-drive/personal --daemon --volname "personal" --temp-dir ~/.tmp/google-drive/personal/ --cache-dir ~/.cache/google-drive/personal/ --vfs-cache-mode full --vfs-cache-max-age 2y --dir-cache-time 2y --vfs-refresh --vfs-write-back 1s --transfers 8 --log-file ~/.log/google-drive/personal/personal.log --log-level INFO]])
 end)
 
 -- -----------------------------------------------------

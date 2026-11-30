@@ -1,288 +1,169 @@
 #!/usr/bin/env bash
 
-echo "Running setup_packages.sh as $(whoami), with HOME $HOME and USER $USER."
+# ==========================================================
+# Packages from the distribution's repositories, plus the few vendor
+# repositories needed for tools the distribution does not package.
+# - Hardware-specific packages (CPU microcode, GPU drivers, kernel headers)
+#   are selected by detection, never by vendor name.
+# - Ubuntu: Tools apt does not have are installed by `setup_packages_cargo.sh`
+#   and `setup_packages_manual.sh`.
+# ==========================================================
+. "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 # ==========================================================
-# Detect Linux distribution (exports `DISTRO`).
+# Hardware detection.
 # ==========================================================
-. "$(dirname "${BASH_SOURCE[0]}")/setup_distro.sh"
+# CPU vendor: `AuthenticAMD` | `GenuineIntel`.
+CPU_VENDOR=$(awk -F': ' '/^vendor_id/ { print $2; exit }' /proc/cpuinfo)
 
-# ==========================================================
-# Check Ubuntu version for conditional package installation
-# ==========================================================
-function check_ubuntu_version() {
-  local required_major="$1"
-  local required_minor="$2"
-
-  if [ "$DISTRO" = "ubuntu" ] && [ -f /etc/os-release ]; then
-    . /etc/os-release
-    # Extract major and minor version numbers.
-    # shellcheck disable=SC2153
-    local version_id="$VERSION_ID"
-    local major_version
-    local minor_version
-    major_version=$(echo "$version_id" | cut -d'.' -f1)
-    minor_version=$(echo "$version_id" | cut -d'.' -f2)
-
-    # Check if version meets requirement.
-    if [ "$major_version" -gt "$required_major" ] || { [ "$major_version" -eq "$required_major" ] && [ "$minor_version" -ge "$required_minor" ]; }; then
-      echo "true"
-    else
-      echo "false"
-    fi
-  else
-    echo "false"
-  fi
-}
-
-echo "Detected distribution: $DISTRO"
-
-if [ "$DISTRO" != "arch" ] && [ "$DISTRO" != "ubuntu" ]; then
-  echo "Unsupported distribution: $DISTRO"
-  echo "This script only supports Arch Linux and Ubuntu."
-  exit 1
-fi
+# PCI vendor IDs of all display controllers (PCI class 0x03): `0x1002` AMD, `0x8086` Intel.
+GPU_VENDORS=""
+for device in /sys/bus/pci/devices/*; do
+  [ -r "$device/class" ] || continue
+  case "$(<"$device/class")" in
+  0x03*) GPU_VENDORS+=" $(<"$device/vendor")" ;;
+  esac
+done
+echo "CPU vendor: ${CPU_VENDOR:-unknown}. GPU vendors:${GPU_VENDORS:- none}."
+# NVIDIA (`0x10de`) is not supported: without an AMD or Intel GPU next to it,
+# the desktop falls back to software rendering.
+case "$GPU_VENDORS" in *0x10de*) warn "NVIDIA GPU found: its driver is NOT installed by this setup. Install it by hand (Arch: nvidia-open, Ubuntu: ubuntu-drivers)." ;; esac
 
 # ==========================================================
-# Arch-specific setup
-# ==========================================================
-function setup_arch_repositories() {
-  echo "Setting up Arch repositories..."
-
-  # ChatGPT desktop app (for package `chatgpt-bin`).
-  # - Repository `[openai-chatgpt]` is defined in `etc/pacman.conf`.
-  # - Signing key is verified against the fingerprint pinned by OpenAI's installer.
-  #   https://learn.chatgpt.com/docs/linux/linux-app
-  local key_url="https://persistent.oaistatic.com/codex-app-prod/linux/repository-signing-key.gpg"
-  local key_fingerprint="3BFA0E4AE8B8CC16A2D9BA684A3B4A566C4660E4"
-  local key_file gnupg_home fingerprint
-  key_file=$(mktemp)
-  gnupg_home=$(mktemp -d)
-  curl --proto '=https' --tlsv1.2 -fsSL -o "$key_file" "$key_url"
-  fingerprint=$(gpg --homedir "$gnupg_home" --batch --show-keys --with-colons "$key_file" | awk -F: '$1 == "fpr" { print $10; exit }')
-  if [ "$fingerprint" = "$key_fingerprint" ]; then
-    sudo pacman-key --add "$key_file"
-    sudo pacman-key --lsign-key "$key_fingerprint"
-  else
-    echo "ERROR: OpenAI repository signing key fingerprint mismatch, not importing key."
-  fi
-  rm -rf "$key_file" "$gnupg_home"
-}
-
-# ==========================================================
-# Ubuntu-specific setup
-# ==========================================================
-function setup_ubuntu_repositories() {
-  echo "Setting up Ubuntu repositories..."
-
-  # Ensure `~/.gnupg` directory is owned by user executing below commands, i.e. root.
-  # sudo chown -R root:root "$HOME"/.gnupg
-
-  # Stop snapd service if it is running, so it can be upgraded.
-  if [ ! -f /.dockerenv ] && [ -z "$DOCKER_BUILD" ]; then
-    systemctl --quiet is-active snapd.service && sudo service snapd stop
-  fi
-
-  # Create public key directory.
-  sudo mkdir -p -m 755 /etc/apt/keyrings
-
-  # GitHub CLI (for package `gh`).
-  (type -p wget >/dev/null || (sudo apt-get update && sudo apt-get install wget -y)) &&
-    out=$(mktemp) && wget -nv -O"$out" https://cli.github.com/packages/githubcli-archive-keyring.gpg &&
-    sudo cp "$out" /etc/apt/keyrings/githubcli-archive-keyring.gpg &&
-    sudo chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg &&
-    echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" | sudo tee /etc/apt/sources.list.d/github-cli.list >/dev/null
-
-  # glow.
-  curl -fsSL https://repo.charm.sh/apt/gpg.key | sudo gpg --dearmor -o /etc/apt/keyrings/charm.gpg --yes
-  echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/charm.gpg] https://repo.charm.sh/apt/ * *" | sudo tee /etc/apt/sources.list.d/charm.list >/dev/null
-
-  # fastfetch.
-  sudo add-apt-repository -y ppa:zhangsongcui3371/fastfetch
-
-  # Infisical CLI.
-  curl -1sLf 'https://artifacts-cli.infisical.com/setup.deb.sh' | sudo -E bash
-
-  # HashiCorp HCP CLI.
-  wget -O- https://apt.releases.hashicorp.com/gpg | sudo gpg --dearmor -o /usr/share/keyrings/hashicorp-archive-keyring.gpg --yes
-  echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/hashicorp-archive-keyring.gpg] https://apt.releases.hashicorp.com $(grep -oP '(?<=UBUNTU_CODENAME=).*' /etc/os-release || lsb_release -cs) main" | sudo tee /etc/apt/sources.list.d/hashicorp.list
-
-  # Doppler CLI.
-  curl -sLf --retry 3 --tlsv1.2 --proto "=https" 'https://packages.doppler.com/public/cli/gpg.DE2A7741A397C129.key' | sudo gpg --dearmor -o /usr/share/keyrings/doppler-archive-keyring.gpg
-  echo "deb [signed-by=/usr/share/keyrings/doppler-archive-keyring.gpg] https://packages.doppler.com/public/cli/deb/debian any-version main" | sudo tee /etc/apt/sources.list.d/doppler-cli.list
-
-  # Docker Engine (following https://docs.docker.com/engine/install/ubuntu/)
-  sudo install -m 0755 -d /etc/apt/keyrings
-  sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
-  sudo chmod a+r /etc/apt/keyrings/docker.asc
-  echo \
-    "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu \
-    $(. /etc/os-release && echo "$VERSION_CODENAME") stable" |
-    sudo tee /etc/apt/sources.list.d/docker.list >/dev/null
-
-  # Update package lists
-  sudo apt-get update
-}
-
-# ==========================================================
-# Define common packages that have identical names
+# Packages with identical names on Arch and Ubuntu.
 # ==========================================================
 COMMON_PACKAGES=(
-  autoconf
-  bash
-  bat
-  blueprint-compiler gettext
-  btrfs-progs
-  ca-certificates
-  cabextract
-  cmake
-  coreutils
-  curl
-  evince
-  fastfetch
-  ffmpeg jq imagemagick chafa
-  file
-  fish
-  fzf
-  gawk
-  git
-  glow
-  gnupg
-  inkscape
-  inotify-tools
-  # lazygit
-  lsb-release
-  7zip
-  trash-cli
-  luarocks
-  make
-  man-db
-  potrace
-  ripgrep
-  rsync
-  socat net-tools lsof
-  stow
-  strace nmap
-  sudo
-  terraform
-  texinfo
-  tk gnuplot sysstat
-  tmux
-  tree
-  unzip zip
-  vim
-  wget
-  which
-  xclip
-  zoxide
-  zsh
-  zsh-syntax-highlighting zsh-autosuggestions
+  # Base tools.
+  autoconf bash bison ca-certificates cmake coreutils curl file gawk git gnupg make man-db pkgconf sudo texinfo
+  rsync stow tree unzip wget zip 7zip cabextract trash-cli xclip btrfs-progs
+  # Shells and terminal tools.
+  zsh zsh-autosuggestions zsh-syntax-highlighting fish tmux vim
+  bat fastfetch fzf glow jq lazygit lynx ripgrep zoxide starship eza neovim
+  btop htop lsof net-tools nmap socat strace sysstat
+  shellcheck inotify-tools
+  # Media, documents, graphics.
+  ffmpeg imagemagick chafa potrace inkscape gimp evince gnuplot
+  # Cloud and infrastructure.
+  terraform vault fuse3
+  # Desktop base: audio, network, bluetooth, power profiles, printing.
+  pipewire pipewire-pulse pipewire-alsa pipewire-jack wireplumber
+  bluez blueman
+  tuned tuned-ppd
+  cups
+  linux-firmware
+  # Desktop: Hyprland session and its helpers.
+  sddm hyprland hyprpaper hypridle hyprlock hyprpicker xdg-desktop-portal-hyprland hyprpolkitagent
+  waybar wofi kitty ghostty nautilus
+  brightnessctl playerctl pavucontrol pasystray
+  grim slurp wl-clipboard cliphist
+  nwg-look nwg-displays
+  gnome-keyring seahorse
+  gnome-control-center gnome-calculator gnome-calendar loupe
+  qalculate-gtk file-roller tumbler
+  papirus-icon-theme breeze qt6ct
+  xdg-user-dirs flatpak
+  # Desktop: media applications.
+  mpv celluloid vlc kdenlive obs-studio v4l2loopback-dkms
+  # Development libraries used by source builds and editors.
+  blueprint-compiler gettext tk luarocks
 )
 
-# ==========================================================
-# Install packages based on distribution
-# ==========================================================
 if [ "$DISTRO" = "arch" ]; then
-  echo "Installing packages for Arch Linux..."
+  # ==========================================================
+  # Arch Linux.
+  # ==========================================================
 
-  # Add third-party repositories and their signing keys (host only, Docker uses its own `pacman.conf`).
-  if [ ! -f /.dockerenv ] && [ -z "$DOCKER_BUILD" ]; then
-    setup_arch_repositories
-  fi
+  HARDWARE_PACKAGES=()
 
-  # Update system and install common + Arch-specific packages.
-  sudo pacman -Syu --noconfirm \
+  # CPU microcode.
+  case "$CPU_VENDOR" in
+  AuthenticAMD) HARDWARE_PACKAGES+=(amd-ucode) ;;
+  GenuineIntel) HARDWARE_PACKAGES+=(intel-ucode) ;;
+  esac
+
+  # GPU: Vulkan, VA-API and OpenCL drivers. OpenGL and AMD VA-API are part of `mesa`.
+  case "$GPU_VENDORS" in *0x1002*) HARDWARE_PACKAGES+=(vulkan-radeon opencl-mesa) ;; esac
+  # Intel VA-API: `intel-media-driver` for Broadwell and newer, `libva-intel-driver` for older GPUs.
+  case "$GPU_VENDORS" in *0x8086*) HARDWARE_PACKAGES+=(vulkan-intel intel-media-driver libva-intel-driver intel-compute-runtime) ;; esac
+  # No AMD or Intel GPU (virtual machine, other vendor): software Vulkan.
+  case "$GPU_VENDORS" in *0x1002* | *0x8086*) ;; *) HARDWARE_PACKAGES+=(vulkan-swrast) ;; esac
+
+  # Kernel headers for every installed kernel, needed by DKMS modules (`v4l2loopback-dkms`).
+  # Every kernel package owns one `/usr/lib/modules/<version>/vmlinuz`.
+  for vmlinuz in /usr/lib/modules/*/vmlinuz; do
+    [ -f "$vmlinuz" ] || continue
+    HARDWARE_PACKAGES+=("$(pacman -Qqo "$vmlinuz")-headers")
+  done
+
+  # Packages an OS installer profile may have put in that conflict with the ones
+  # below. `pacman --noconfirm` answers "no" to replacing them, so they go first:
+  # `<installed>=<replaced by>`.
+  for conflict in power-profiles-daemon=tuned-ppd jack2=pipewire-jack pulseaudio=pipewire-pulse \
+    pulseaudio-bluetooth=pipewire-pulse rust=rustup gnu-netcat=openbsd-netcat jre-openjdk=jdk-openjdk; do
+    # `pacman -Q` also answers for a package that only provides the name.
+    if [ "$(pacman -Qq "${conflict%%=*}" 2>/dev/null)" = "${conflict%%=*}" ]; then
+      echo "Removing ${conflict%%=*}, replaced by ${conflict#*=}."
+      sudo pacman -Rdd --noconfirm "${conflict%%=*}"
+    fi
+  done
+
+  sudo pacman -Syu --noconfirm --needed \
     "${COMMON_PACKAGES[@]}" \
-    base-devel \
-    devtools postgresql-libs \
-    lynx \
+    "${HARDWARE_PACKAGES[@]}" \
+    base-devel postgresql-libs \
     jsoncpp jsoncpp-doc \
-    ninja qt6-base qt6-5compat alsa-lib gettext \
-    lazygit \
-    jless \
-    git-delta \
+    ninja qt6-base qt6-5compat alsa-lib \
+    jless git-delta \
     nodejs npm pnpm bun \
-    typescript typescript-language-server \
-    go \
-    gemini-cli \
+    typescript typescript-language-server lua-language-server \
+    go rustup \
+    opencode \
     uv \
-    starship \
-    neovim \
-    eza resvg viu ast-grep tree-sitter-cli \
+    resvg viu ast-grep tree-sitter-cli \
     yazi \
-    zig ghostty \
+    zig \
     tectonic \
     aws-cli-v2 \
     kubectl helm argocd kind crictl talosctl \
     hcloud \
-    vault \
     tflint \
     rclone \
     curl-impersonate \
-    opencode \
-    zsh-completions \
-    zsh-doc \
+    zsh-completions zsh-doc \
     libxkbcommon-x11 wayland waypipe \
     libreoffice-fresh \
     ctags \
     openssh \
-    iproute2 iputils dnsutils \
+    iproute2 iputils bind doggo openbsd-netcat \
     woff2-font-awesome \
-    ttf-jetbrains-mono-nerd \
-    ttf-cascadia-code-nerd \
-    ttf-nerd-fonts-symbols \
+    ttf-jetbrains-mono-nerd ttf-cascadia-code-nerd ttf-nerd-fonts-symbols \
     ttf-fira-sans ttf-fira-code ttf-firacode-nerd ttf-dejavu \
     noto-fonts noto-fonts-emoji noto-fonts-cjk noto-fonts-extra \
-    hyprland hyprpm hyprpaper hypridle hyprlock \
-    hyprpicker hyprsunset hyprlauncher \
-    nwg-look \
-    nwg-displays \
+    inter-font ttf-lato \
+    networkmanager network-manager-applet nm-connection-editor \
+    bluez-utils \
+    cups-filters \
+    sof-firmware alsa-utils \
+    hyprpm hyprsunset \
     nwg-dock-hyprland \
-    waybar \
-    wofi \
     swaync \
-    kitty \
-    nautilus \
-    firefox \
-    chromium \
-    brightnessctl \
-    pavucontrol \
-    network-manager-applet \
-    qalculate-gtk \
-    sddm qt6-svg qt6-declarative qt6ct \
+    matugen \
+    firefox chromium \
+    qt6-svg qt6-declarative \
     qt5-wayland qt6-wayland \
     qt6-virtualkeyboard qt6-multimedia-ffmpeg \
     layer-shell-qt nlohmann-json cpio vulkan-headers \
     gpu-screen-recorder \
     python-openai-whisper \
-    qt5-graphicaleffects qt5-quickcontrols2 qt5-svg \
-    gnome-keyring gcr-4 seahorse \
-    hyprpolkitagent \
-    papirus-icon-theme \
-    breeze \
-    flatpak gvfs \
-    uwsm \
-    blueman \
-    nm-connection-editor \
-    htop btop \
-    figlet \
-    gum \
-    xdg-user-dirs \
-    grim slurp \
+    gcr-4 \
+    gvfs \
+    figlet gum \
     xdg-desktop-portal-gtk \
-    pasystray \
-    wl-clipboard \
-    cliphist \
-    mpv \
-    celluloid \
-    vlc vlc-plugin-ffmpeg \
-    kdenlive bigsh0t kimageformats qt6-imageformats \
+    vlc-plugin-ffmpeg \
+    bigsh0t kimageformats qt6-imageformats \
     noise-suppression-for-voice python-srt_equalizer python-vosk \
-    obs-studio v4l2loopback-dkms obs-studio-plugin-browser \
-    file-roller \
-    tumbler \
-    netcat \
-    cronie \
+    obs-studio-plugin-browser \
+    spotify-launcher \
     docker docker-buildx docker-compose \
     github-cli \
     fd \
@@ -293,131 +174,151 @@ if [ "$DISTRO" = "arch" ]; then
     dav1d dav1d-doc \
     rrdtool \
     valkey \
-    redis \
-    vulkan-driver \
     freeglut \
     libnotify \
     opengl-man-pages \
-    gdk-pixbuf2 gimp java-runtime \
+    gdk-pixbuf2 jdk-openjdk \
     libwmf libopenraw libavif libheif libjxl librsvg webp-pixbuf-loader \
-    python-setuptools python-keyring python-xdg python python-pip python-pipx \
+    python-setuptools python-keyring python-pyxdg python python-pip python-pipx \
     python-fonttools \
     python-gobject \
     lua \
     gtk4 gtk4-layer-shell libadwaita \
     libjpeg-turbo libpng zlib \
-    libva-mesa-driver libvdpau-va-gl \
-    opencl-driver \
+    libvdpau-va-gl \
     fftw-openmpi libusb libdecor \
     mesa libnss_nis libxss libxtst \
     xorg-xauth xorg-server-xvfb \
     libxcb \
-    libevent ncurses bison pkgconf
+    libevent ncurses
 
-  # Install packages from third-party repositories (host only).
-  if [ ! -f /.dockerenv ] && [ -z "$DOCKER_BUILD" ]; then
-    sudo pacman -S --needed --noconfirm chatgpt-bin
+  # Rust toolchain, managed by `rustup` (also used by AUR builds).
+  rustup default stable
+else
+  # ==========================================================
+  # Ubuntu.
+  # ==========================================================
+  # Services are not started while packages are installed (Debian's standard
+  # `policy-rc.d` switch): they come up at the reboot that ends the setup, as on
+  # Arch. A NetworkManager started in the middle of the run could take the Wi-Fi
+  # from the network client the installer set up, and sshd would listen at once.
+  # The file carries a marker: one left behind by a run that was killed is
+  # recognised as ours and removed again, a file of someone else is left alone.
+  if [ ! -e /usr/sbin/policy-rc.d ] || grep -qs '^# dotfiles bootstrap$' /usr/sbin/policy-rc.d; then
+    printf '#!/bin/sh\n# dotfiles bootstrap\nexit 101\n' | sudo install -m 0755 /dev/stdin /usr/sbin/policy-rc.d
+    trap 'sudo rm -f /usr/sbin/policy-rc.d' EXIT
   fi
 
-  # Clean cache for unused packages.
-  # sudo pacman -Sc --noconfirm
+  # Never open configuration dialogs (`sudo` does not pass the caller's environment on).
+  function apt_get() {
+    sudo DEBIAN_FRONTEND=noninteractive apt-get "$@"
+  }
 
-elif [ "$DISTRO" = "ubuntu" ]; then
-  echo "Installing packages for Ubuntu..."
+  apt_get update
+  apt_get upgrade -y
+  apt_get install -y gnupg wget curl ca-certificates
 
-  # Modernize package sources.
-  sudo apt -y modernize-sources
+  # Vendor repositories, for tools Ubuntu does not package.
+  sudo install -m 0755 -d /etc/apt/keyrings
+  arch=$(dpkg --print-architecture)
+  codename=$(. /etc/os-release && echo "$VERSION_CODENAME")
 
-  # Update local package list with latest information about
-  # available packages and their versions from configured repositories,
-  # then upgrade installed packages.
-  sudo apt-get update && sudo apt-get upgrade -y
+  # HashiCorp: `terraform`, `vault`, `hcp`.
+  curl -fsSL https://apt.releases.hashicorp.com/gpg | sudo gpg --dearmor --yes -o /etc/apt/keyrings/hashicorp.gpg
+  echo "deb [arch=$arch signed-by=/etc/apt/keyrings/hashicorp.gpg] https://apt.releases.hashicorp.com $codename main" |
+    sudo tee /etc/apt/sources.list.d/hashicorp.list >/dev/null
 
-  # Install packages needed to update repositories.
-  sudo apt-get install -y gnupg wget curl software-properties-common apt-transport-https ca-certificates
+  # Docker Engine: https://docs.docker.com/engine/install/ubuntu/
+  sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+  echo "deb [arch=$arch signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $codename stable" |
+    sudo tee /etc/apt/sources.list.d/docker.list >/dev/null
 
-  # Setup repositories.
-  setup_ubuntu_repositories
+  # Doppler CLI.
+  curl -fsSL 'https://packages.doppler.com/public/cli/gpg.DE2A7741A397C129.key' | sudo gpg --dearmor --yes -o /etc/apt/keyrings/doppler.gpg
+  echo "deb [signed-by=/etc/apt/keyrings/doppler.gpg] https://packages.doppler.com/public/cli/deb/debian any-version main" |
+    sudo tee /etc/apt/sources.list.d/doppler-cli.list >/dev/null
 
-  # Check Ubuntu version for conditional packages.
-  UBUNTU_24_10_OR_LATER=$(check_ubuntu_version 24 10)
-  UBUNTU_25_10_OR_LATER=$(check_ubuntu_version 25 10)
+  # Infisical CLI.
+  curl -1sLf 'https://artifacts-cli.infisical.com/setup.deb.sh' | sudo bash
 
-  # Update system and install common + Ubuntu-specific packages.
-  sudo apt-get update && sudo apt-get upgrade -y
-  sudo apt-get install -y \
+  # Google Chrome.
+  curl -fsSL https://dl.google.com/linux/linux_signing_key.pub | sudo gpg --dearmor --yes -o /etc/apt/keyrings/google-chrome.gpg
+  echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/google-chrome.gpg] https://dl.google.com/linux/chrome/deb/ stable main" |
+    sudo tee /etc/apt/sources.list.d/google-chrome.list >/dev/null
+
+  apt_get update
+
+  # `openssh-server` is configured for password login when it is installed and
+  # listens from the next boot. Where it is not installed yet nobody can be
+  # connected through it, so the key-only configuration goes in first (see `setup_sshd.sh`).
+  if [ "$(dpkg-query -W -f='${db:Status-Status}' openssh-server 2>/dev/null)" != "installed" ]; then
+    sudo install -D -m 0644 "$DOTFILES_DIR/etc/ssh/sshd_config.d/00-dotfiles.conf" /etc/ssh/sshd_config.d/00-dotfiles.conf
+  fi
+
+  HARDWARE_PACKAGES=()
+
+  # CPU microcode.
+  case "$CPU_VENDOR" in
+  AuthenticAMD) HARDWARE_PACKAGES+=(amd64-microcode) ;;
+  GenuineIntel) HARDWARE_PACKAGES+=(intel-microcode) ;;
+  esac
+
+  # GPU: `mesa-vulkan-drivers` holds the Vulkan drivers of every vendor.
+  HARDWARE_PACKAGES+=(mesa-vulkan-drivers)
+  case "$GPU_VENDORS" in *0x1002*) HARDWARE_PACKAGES+=(mesa-opencl-icd) ;; esac
+  case "$GPU_VENDORS" in *0x8086*) HARDWARE_PACKAGES+=(intel-media-va-driver i965-va-driver intel-opencl-icd) ;; esac
+
+  # Kernel headers for every installed kernel (any flavour, HWE included),
+  # needed by DKMS modules (`v4l2loopback-dkms`).
+  for modules in /lib/modules/*/; do
+    # No kernel installed (container): the pattern stays unexpanded.
+    [ -d "$modules" ] || continue
+    headers="linux-headers-$(basename "$modules")"
+    if apt-cache show "$headers" &>/dev/null; then
+      HARDWARE_PACKAGES+=("$headers")
+    fi
+  done
+
+  # Google Chrome is only published for amd64.
+  [ "$arch" != "amd64" ] || HARDWARE_PACKAGES+=(google-chrome-stable)
+
+  apt_get install -y \
     "${COMMON_PACKAGES[@]}" \
-    build-essential \
-    devscripts libpq-dev \
-    infisical \
-    hcp \
-    vault \
-    golang-go \
-    lynx \
-    libjsoncpp-dev libjsoncpp-doc \
-    ninja-build qt6-base-dev qt6-5compat-dev libasound2-dev gettext \
+    "${HARDWARE_PACKAGES[@]}" \
+    build-essential libpq-dev \
+    infisical hcp doppler \
+    golang-go rustup \
+    libjsoncpp-dev \
+    ninja-build qt6-base-dev libasound2-dev \
     git-delta \
-    zsh-doc \
-    chromium-browser \
-    libxkbcommon-x11-0 libwayland-client0 waypipe \
-    grim slurp wl-clipboard \
-    libreoffice \
-    exuberant-ctags \
-    openssh-client openssh-server \
-    iproute2 iputils-ping \
-    netcat-openbsd \
-    cron \
-    docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin \
-    doppler \
     gh \
-    snapd \
+    hcloud-cli kind resvg \
+    tree-sitter-cli \
+    libxkbcommon-x11-0 libwayland-client0 waypipe \
+    libreoffice \
+    universal-ctags \
+    openssh-client openssh-server systemd-timesyncd \
+    iproute2 iputils-ping bind9-dnsutils netcat-openbsd \
+    fonts-jetbrains-mono fonts-noto-color-emoji fonts-font-awesome fonts-inter fonts-lato \
+    network-manager network-manager-applet \
+    sway-notification-center \
+    wlogout \
+    python3-screeninfo \
+    docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin \
     fd-find \
     poppler-utils poppler-data \
     libharfbuzz-bin \
-    librrd-dev \
     redis-tools \
-    vulkan-tools \
-    freeglut3-dev \
     libnotify-bin \
-    libgdk-pixbuf2.0-dev gimp default-jre \
-    libwmf-dev libopenraw-dev libavif-dev libheif-dev libjxl-dev librsvg2-dev \
-    python3-setuptools python3-keyring python3-xdg python3 python3-pip pipx \
-    python3-fonttools \
+    default-jre \
+    python3 python3-pip pipx python3-setuptools python3-keyring python3-xdg python3-fonttools \
     lua5.4 \
-    libgtk-4-dev libadwaita-1-dev libxml2-utils \
-    libjpeg-turbo8-dev libpng-dev zlib1g-dev \
-    va-driver-all vainfo libvdpau-va-gl1 \
-    opencl-headers \
-    libfftw3-mpi-dev libusb-1.0-0-dev \
-    libgl1-mesa-dev libnss-nis libxss1 libxtst6 \
-    xauth xvfb \
+    libgtk-4-dev libgtk4-layer-shell-dev libadwaita-1-dev libxml2-utils \
     libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev \
-    libevent-dev libncurses-dev bison pkgconf
+    xauth xvfb
 
-  # Install libgtk4-layer-shell-dev on Ubuntu 24.10 or later
-  if [ "$UBUNTU_24_10_OR_LATER" = "true" ]; then
-    echo "Ubuntu 24.10 or later, installing libgtk4-layer-shell-dev."
-    sudo apt-get install -y libgtk4-layer-shell-dev
-  else
-    echo "Skipping libgtk4-layer-shell-dev, requires Ubuntu 24.10 or later."
-  fi
+  apt_get autoremove -y
 
-  # Install lazygit on Ubuntu 25.10 or later
-  if [ "$UBUNTU_25_10_OR_LATER" = "true" ]; then
-    echo "Ubuntu 25.10 or later, installing lazygit."
-    sudo apt-get install -y lazygit
-  else
-    echo "Skipping lazygit, requires Ubuntu 25.10 or later."
-  fi
-
-  # Clean apt cache.
-  sudo apt-get autoremove -y
-  sudo apt-get autoclean
+  # Rust toolchain, managed by `rustup` (used by `setup_packages_cargo.sh`).
+  rustup default stable
 fi
-
-# Clean up functions.
-unset -f setup_arch_repositories
-unset -f setup_ubuntu_repositories
-unset -f check_ubuntu_version
-
-echo "Package installation completed for $DISTRO!"

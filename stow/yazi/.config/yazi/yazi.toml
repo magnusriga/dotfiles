@@ -16,9 +16,9 @@ prepend_fetchers = [
 ]
 prepend_preloaders = [
   { name= "/remote/**", run = "noop"},
-  { name= "/google/**", run = "noop"},
+  { name= "/google-drive/**", run = "noop"},
   { name= "~/remote/**", run = "noop"},
-  { name= "~/google/**", run = "noop"},
+  { name= "~/google-drive/**", run = "noop"},
 ]
 
 [opener]

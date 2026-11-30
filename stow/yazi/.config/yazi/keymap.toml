@@ -24,8 +24,8 @@ prepend_keymap = [
   { on = ["g", "w"], run = 'shell -- ya emit cd "$HOME/nfront/apps/nfront-academy/"', desc = "Go to academy" },
   { on = ["g", "a"], run = 'shell -- ya emit cd "$HOME/nfront/apps/nfront-website/"', desc = "Go to website" },
 
-  { on = ["g", "g", "p"], run = 'shell -- ya emit cd "$HOME/google"', desc = "Go to google drive parent" },
-  { on = ["g", "g", "n"], run = 'shell -- ya emit cd "$HOME/google/nfront-shared/"', desc = "Go to nfront-shared" },
+  { on = ["g", "g", "p"], run = 'shell -- ya emit cd "$HOME/google-drive"', desc = "Go to google drive parent" },
+  { on = ["g", "g", "n"], run = 'shell -- ya emit cd "$HOME/google-drive/nfront-shared/"', desc = "Go to nfront-shared" },
 
   { on = ["g", "p", "i"], run = "plugin lazygit", desc = "run lazygit" },
 

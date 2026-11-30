@@ -1,0 +1,5 @@
+# Follow `. "$(dirname "${BASH_SOURCE[0]}")/lib.sh"` relative to each script.
+source-path=SCRIPTDIR
+external-sources=true
+# Files outside the repository (`/etc/os-release`, `nvm.sh`) cannot be followed.
+disable=SC1091

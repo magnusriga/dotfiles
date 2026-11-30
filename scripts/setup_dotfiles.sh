@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+
+# ==========================================================
+# Home directory: directories, `stow` packages, seeded config files.
+# - `stow/<package>`: Linked into `$HOME`, file by file (`--no-folding`), so
+#   applications never write new files into the repository.
+# - `seed/`: Copied into `$HOME` once, for config files that applications
+#   rewrite themselves (agent settings, OBS, default applications).
+#   Existing files are never overwritten.
+# ==========================================================
+. "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+
+STOW_DIR="$DOTFILES_DIR/stow"
+SEED_DIR="$DOTFILES_DIR/seed"
+
+# ==========================================================
+# Directories that configs and scripts expect to exist.
+# ==========================================================
+mkdir -p \
+  "$HOME/.local/bin" \
+  "$HOME/.vim/sessions" \
+  "$HOME/.cache/my/hyprland-dotfiles" \
+  "$HOME/.cache/wal" \
+  "$HOME/google-drive/personal" \
+  "$HOME/google-drive/nfront-shared" \
+  "$HOME/Videos/recordings" \
+  "$BUILD_HOME"
+install -d -m 700 "$HOME/.ssh" "$HOME/.gnupg"
+
+# XDG user directories, as fixed in `stow/xdg/.config/user-dirs.dirs`.
+mkdir -p "$HOME"/{Desktop,Downloads,Templates,Public,Music,Pictures,Videos}
+
+# `~/Documents` lives in Google Drive (mounted by `rclone-mount@personal.service`).
+# Only an empty directory is replaced, never one with content.
+if [ ! -L "$HOME/Documents" ]; then
+  if [ -d "$HOME/Documents" ]; then
+    rmdir "$HOME/Documents" || die "$HOME/Documents is not empty. Move its content away, then re-run."
+  fi
+  ln -s "$HOME/google-drive/personal/Documents" "$HOME/Documents"
+fi
+
+# Shell history lives outside `$HOME` (`HISTFILE` in `.exports` and `.zshrc`).
+sudo install -d -o "$(id -un)" -g "$(id -gn)" /commandhistory
+touch /commandhistory/.shell_history /commandhistory/.zsh_history
+
+# ==========================================================
+# `stow`.
+# ==========================================================
+# Files that already exist and are not links into this repository (distribution
+# skeleton files such as `~/.bashrc`, files written by installers) would make
+# `stow` refuse to run. Move them aside first.
+backup_dir="$HOME/.local/state/dotfiles-backup/$(date +%Y%m%d-%H%M%S)"
+while IFS= read -r -d '' file; do
+  target="$HOME/${file#*/}"
+  if [ -e "$target" ] || [ -L "$target" ]; then
+    case "$(realpath -m "$target")" in
+    "$STOW_DIR"/*) continue ;;
+    esac
+    mkdir -p "$backup_dir/$(dirname "${file#*/}")"
+    mv "$target" "$backup_dir/${file#*/}"
+    echo "Moved existing $target to $backup_dir."
+  fi
+done < <(cd "$STOW_DIR" && find . -mindepth 2 \( -type f -o -type l \) -printf '%P\0')
+
+# Ignore list for all packages.
+ln -sfn "$STOW_DIR/.stow-global-ignore" "$HOME/.stow-global-ignore"
+
+packages=()
+for package in "$STOW_DIR"/*/; do
+  packages+=("$(basename "$package")")
+done
+stow --no-folding -d "$STOW_DIR" -t "$HOME" "${packages[@]}"
+
+# ==========================================================
+# Seeded config files.
+# Paths inside the files are written for `/home/magnus`, adjusted to `$HOME`.
+# ==========================================================
+while IFS= read -r -d '' file; do
+  target="$HOME/$file"
+  # Anything already there is kept, a dangling link included.
+  if [ -e "$target" ] || [ -L "$target" ]; then
+    continue
+  fi
+  mkdir -p "$(dirname "$target")"
+  case "$file" in
+  *.png) cp "$SEED_DIR/$file" "$target" ;;
+  *) sed "s|/home/magnus|$HOME|g" "$SEED_DIR/$file" >"$target" ;;
+  esac
+  echo "Seeded $target."
+done < <(cd "$SEED_DIR" && find . -type f -printf '%P\0')
+
+# ==========================================================
+# Convenience links for tools the distributions name differently.
+# ==========================================================
+# Ubuntu names `fd` and `bat` differently.
+[ ! -x /usr/bin/fdfind ] || ln -sfn /usr/bin/fdfind "$HOME/.local/bin/fd"
+[ ! -x /usr/bin/batcat ] || ln -sfn /usr/bin/batcat "$HOME/.local/bin/bat"
+# Clipboard over SSH, see `usr/local/bin/rpbcopy`.
+ln -sfn "$DOTFILES_DIR/usr/local/bin/rpbcopy" "$HOME/.local/bin/rpbcopy"
+ln -sfn "$DOTFILES_DIR/usr/local/bin/rpbpaste" "$HOME/.local/bin/rpbpaste"
+
+# Font cache, for the fonts linked or installed so far.
+fc-cache -f

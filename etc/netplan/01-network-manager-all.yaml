@@ -1,0 +1,4 @@
+# Ubuntu: let NetworkManager manage all devices, as Ubuntu Desktop does.
+network:
+  version: 2
+  renderer: NetworkManager

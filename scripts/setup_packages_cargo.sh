@@ -1,26 +1,16 @@
 #!/usr/bin/env bash
 
-echo "Running setup_packages_cargo.sh as $(whoami), with HOME $HOME and USER $USER."
+# ==========================================================
+# Ubuntu: Tools apt does not have, built with `cargo`.
+# Arch: All of these come from `pacman` or AUR.
+# `cargo install` skips crates that are already at their latest version.
+# ==========================================================
+. "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
-# - Arch: All tools below are installed with `pacman` or AUR
-#   (`setup_packages.sh` / `setup_packages_aur.sh`), only the rust toolchain itself comes from `rustup`.
-# - Ubuntu: Install with `cargo` (requires rust toolchain).
-if [ "$DISTRO" != "arch" ]; then
-  cargo install ast-grep --locked
-  cargo install eza
-  cargo install --locked tree-sitter-cli
-  cargo install ripdrag
-  cargo install resvg
-  cargo install vtracer
-  cargo install jless
+[ "$DISTRO" = "ubuntu" ] || exit 0
 
-  # Build viu from source.
-  if ! command -v viu &>/dev/null; then
-    VIU_BUILD_DIR="${BUILD_HOME:-$HOME/build}/repositories/viu"
-    rm -rf "$VIU_BUILD_DIR"
-    git clone https://github.com/atanunq/viu.git "$VIU_BUILD_DIR"
-    cd "$VIU_BUILD_DIR" || exit
-    cargo install --path .
-    cd - || exit
-  fi
-fi
+cargo install --locked ast-grep jless ripdrag viu vtracer
+
+# `yazi`: File manager, `yazi-build` builds and installs `yazi` and `ya`.
+# https://yazi-rs.github.io/docs/installation#crates
+cargo install yazi-build
