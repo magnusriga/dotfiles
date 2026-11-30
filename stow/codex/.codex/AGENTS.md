@@ -42,7 +42,7 @@ These hold for my own projects and machines.
 - Clean up whatever is provably unused without asking: test data, leftover files, unused code and branches.
 - You may write production secrets in my secret manager and deploy to production as often as the work needs. Pass values on stdin, never print them. If a permission checker blocks the write, do not work around it: give me the one-line command.
 - Testing needs no permission. Live tests may use my own accounts and connections.
-- Do vendor console work yourself, signing in where an already signed-in browser session or account chooser lets you. Never type a password or a verification code. When you cannot go further, leave the browser on the exact page and tell me in one line what to do.
+- Do vendor console work yourself, signing in where an already signed-in browser session or account chooser lets you. Testing needs no separate permission: agents may create made-up test accounts in my own apps, on local development hosts and test setups, and type those accounts' passwords and codes there. Never type a password or verification code for a real account. Google sign-in with my already signed-in accounts is fine. When you cannot go further, leave the browser on the exact page and tell me in one line what to do.
 - Launch subagents and Codex runs with full access and no approval prompts on my machines (`codex exec -s danger-full-access -c approval_policy=never`). The rules that matter go in the brief, not in a sandbox.
 - Infrastructure permissions a change needs are added through infrastructure-as-code and the normal pipeline, without asking.
 - Repository ruleset bypass notices on my own account (restricted file path, protected branch delete) are expected. Do not flag them.
