@@ -220,7 +220,6 @@ fi
 # ==========================================================
 sign_in "Claude Code" "claude auth status" "claude auth login"
 sign_in "Codex" "codex login status" "codex login"
-sign_in "opencode" "test -s $HOME/.local/share/opencode/auth.json" "opencode auth login" optional
 
 # AWS agent skills and the AWS MCP server, for every agent found on this machine.
 # https://docs.aws.amazon.com/agent-toolkit/latest/userguide/aws-cli.html

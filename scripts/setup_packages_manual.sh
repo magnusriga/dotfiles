@@ -190,11 +190,6 @@ function install_talosctl() {
   curl -fsSL https://talos.dev/install | sh
 }
 
-# `opencode`: AI coding agent.
-function install_opencode() {
-  curl -fsSL https://opencode.ai/install | bash -s -- --no-modify-path
-}
-
 # `hcloud-upload-image`: Upload custom images to Hetzner Cloud.
 function install_hcloud_upload_image() {
   go install github.com/apricote/hcloud-upload-image@latest
@@ -213,7 +208,7 @@ function install_zsh_completions() {
   done
 }
 
-for tool in tectonic grpcurl kubectl helm argocd stripe crictl tflint infracost aws uv bun rclone talosctl opencode hcloud_upload_image zsh_completions; do
+for tool in tectonic grpcurl kubectl helm argocd stripe crictl tflint infracost aws uv bun rclone talosctl hcloud_upload_image zsh_completions; do
   attempt "$tool"
 done
 

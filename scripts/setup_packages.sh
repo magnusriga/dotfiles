@@ -117,7 +117,6 @@ if [ "$DISTRO" = "arch" ]; then
     nodejs npm pnpm bun \
     typescript typescript-language-server lua-language-server \
     go rustup \
-    opencode \
     uv \
     resvg viu ast-grep tree-sitter-cli \
     yazi \

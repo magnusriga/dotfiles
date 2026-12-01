@@ -45,14 +45,6 @@ if [ -d "$CLAUDE_HOME/local" ]; then
 fi
 
 # ================================================================
-# Add OpenCode to Path (Ubuntu: vendor installer, Arch: `pacman`).
-# ================================================================
-export OPENCODE_HOME="$HOME/.opencode"
-if [ -d "$OPENCODE_HOME/bin" ]; then
-  export PATH="$OPENCODE_HOME/bin:$PATH"
-fi
-
-# ================================================================
 # Add go binary directory to PATH.
 # ================================================================
 go_bin_dir="$(go env GOPATH)/bin"
