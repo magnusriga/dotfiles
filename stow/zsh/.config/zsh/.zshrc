@@ -199,6 +199,9 @@ precmd_functions+=__set_bar_cursor
 if [[ -e "${ZDOTDIR}/.iterm2_shell_integration.zsh" && \
 ${TERM} == xterm-256color ]]; then
   [[ -n "$SHELL_DEBUG" ]] && echo "Sourcing iTerm shell integration..."
+  # The integration runs `hostname`, which a minimal system may lack (Arch
+  # without `inetutils`). Hand it the host name zsh already knows instead.
+  (( $+commands[hostname] )) || iterm2_hostname="${iterm2_hostname:-$HOST}"
   source "${ZDOTDIR}/.iterm2_shell_integration.zsh"
 fi
 

@@ -133,7 +133,7 @@ if [ "$DISTRO" = "arch" ]; then
     libreoffice-fresh \
     ctags \
     openssh \
-    iproute2 iputils bind doggo openbsd-netcat \
+    inetutils iproute2 iputils bind doggo openbsd-netcat \
     woff2-font-awesome \
     ttf-jetbrains-mono-nerd ttf-cascadia-code-nerd ttf-nerd-fonts-symbols \
     ttf-fira-sans ttf-fira-code ttf-firacode-nerd ttf-dejavu \
@@ -297,7 +297,7 @@ else
     libreoffice \
     universal-ctags \
     openssh-client openssh-server systemd-timesyncd \
-    iproute2 iputils-ping bind9-dnsutils netcat-openbsd \
+    hostname iproute2 iputils-ping bind9-dnsutils netcat-openbsd \
     fonts-jetbrains-mono fonts-noto-color-emoji fonts-font-awesome fonts-inter fonts-lato \
     network-manager network-manager-applet \
     sway-notification-center \
