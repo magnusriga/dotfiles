@@ -27,6 +27,9 @@ fi
 
 # ================================================================
 # Add Cargo to Path
+# - `rustup` comes from the distribution (`setup_packages.sh`), so `cargo`
+#   and `rustc` are proxies in `/usr/bin` and there is no `~/.cargo/env`.
+# - `~/.cargo/bin` holds what `cargo install` builds.
 # ================================================================
 export CARGO_HOME="$HOME/.cargo"
 if [ -d "$CARGO_HOME/bin" ]; then

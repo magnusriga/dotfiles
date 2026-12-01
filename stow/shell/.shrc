@@ -264,11 +264,6 @@ export NVM_DIR=${NVM_DIR:-"$HOME/.nvm"}
 [ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"
 
 # ================================================================
-# Setup Cargo.
-# ================================================================
-source "$HOME/.cargo/env"
-
-# ================================================================
 # Setup and launch tmux (turned off for now, due to lag).
 # ================================================================
 # source "$HOME/scripts/tmux-start.sh"
