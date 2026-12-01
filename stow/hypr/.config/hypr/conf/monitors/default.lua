@@ -29,6 +29,16 @@ hl.monitor({
   scale = 1.6,
 })
 
+-- ThinkPad P14s Gen 6 AMD internal panel (14", 1920x1200, about 163 ppi).
+-- Scale 1 gives the same text size as the Framework panel at 1.6.
+-- Without this rule `auto` picks 1.5, which looks far too big.
+hl.monitor({
+  output = "desc:Lenovo Group Limited 0x403A",
+  mode = "preferred",
+  position = "auto",
+  scale = 1,
+})
+
 -- Every other monitor: Hyprland picks position and scale.
 hl.monitor({
   output = "",
