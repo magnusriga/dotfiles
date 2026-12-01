@@ -4,7 +4,7 @@
 # AI coding agents: Claude Code and its plugins, agent tools.
 # - Settings come from the repository: `stow/claude`, `stow/codex`, and the
 #   seeded files in `seed/` (`setup_dotfiles.sh`).
-# - `codex` is a global `bun` package (`setup_bun.sh`), `opencode` comes with the packages.
+# - `codex` is a global `bun` package (`setup_bun.sh`).
 # - Sign-ins happen in `setup_signin.sh`.
 # ==========================================================
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
