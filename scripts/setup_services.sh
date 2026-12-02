@@ -28,6 +28,31 @@ sudo install -D -m 0644 "$DOTFILES_DIR/etc/systemd/logind.conf.d/no-poweroff-key
 bash "$SCRIPTS_DIR/setup_sshd.sh"
 # Kernel module needed by Talos and kind, loaded at boot.
 sudo install -D -m 0644 "$DOTFILES_DIR/etc/modules-load.d/br_netfilter.conf" /etc/modules-load.d/br_netfilter.conf
+# Laptop power, applied right away where udev runs, otherwise at the next boot.
+# - Battery charge limit: on every machine, it only acts where the battery supports one.
+# - Runtime power management for idle network controllers: only on machines with a
+#   laptop battery. Some network chips stop noticing a plugged-in cable while powered
+#   down, a risk that buys a desktop nothing.
+sudo install -D -m 0644 "$DOTFILES_DIR/etc/udev/rules.d/90-dotfiles-battery-charge-limit.rules" /etc/udev/rules.d/90-dotfiles-battery-charge-limit.rules
+has_system_battery=false
+for supply in /sys/class/power_supply/*; do
+  # Peripheral batteries (mouse, headset) report the scope "Device".
+  if [ "$(cat "$supply/type" 2>/dev/null)" = "Battery" ] && [ "$(cat "$supply/scope" 2>/dev/null)" != "Device" ]; then
+    has_system_battery=true
+    break
+  fi
+done
+if [ "$has_system_battery" = true ]; then
+  sudo install -D -m 0644 "$DOTFILES_DIR/etc/udev/rules.d/90-dotfiles-pci-runtime-pm.rules" /etc/udev/rules.d/90-dotfiles-pci-runtime-pm.rules
+else
+  sudo rm -f /etc/udev/rules.d/90-dotfiles-pci-runtime-pm.rules
+fi
+# udev does not run in containers (read-only `/sys`), even where systemd does.
+if systemd_running && systemctl is-active --quiet systemd-udevd.service; then
+  sudo udevadm control --reload
+  sudo udevadm trigger --action=change --subsystem-match=power_supply
+  sudo udevadm trigger --action=change --subsystem-match=pci --attr-match=class='0x02*'
+fi
 
 # ==========================================================
 # SDDM: `hyprlock` theme, mirrors the hyprlock lock screen.
@@ -73,6 +98,7 @@ sudo systemctl enable \
   cups.socket \
   tuned.service \
   docker.service \
+  fwupd-refresh.timer \
   systemd-timesyncd.service
 # Display manager: `--force` replaces the `display-manager.service` link of any other one.
 sudo systemctl enable --force sddm.service
