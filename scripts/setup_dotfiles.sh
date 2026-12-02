@@ -6,7 +6,9 @@
 #   applications never write new files into the repository.
 # - `seed/`: Copied into `$HOME` once, for config files that applications
 #   rewrite themselves (agent settings, OBS, default applications).
-#   Existing files are never overwritten.
+#   Existing files are never overwritten. The one exception: web link entries in
+#   `~/.config/mimeapps.list` that still name `google-chrome.desktop` move to
+#   `chrome-open.desktop` (below).
 # ==========================================================
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
