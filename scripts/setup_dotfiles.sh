@@ -100,15 +100,21 @@ chrome_open_desktop="$STOW_DIR/chrome/.local/share/applications/chrome-open.desk
 if [ -f "$mimeapps" ] && command -v google-chrome-stable >/dev/null 2>&1; then
   web_types="$(sed -n 's/^MimeType=//p' "$chrome_open_desktop")"
   updated="$(awk -v types="$web_types" '
-    function add_missing(  i) {
-      for (i = 1; i <= n; i++) if (list[i] != "" && !(list[i] in seen)) print list[i] "=chrome-open.desktop"
+    # Missing entries go after the last entry of the section, before its blank lines.
+    function end_section(  i) {
+      for (i = 1; i <= n; i++) {
+        if (list[i] != "" && !(list[i] in seen)) { print list[i] "=chrome-open.desktop"; seen[list[i]] = 1 }
+      }
+      printf "%s", blanks; blanks = ""
     }
     BEGIN { n = split(types, list, ";"); for (i = 1; i <= n; i++) if (list[i] != "") want[list[i]] = 1 }
     /^\[/ {
-      if (section == "[Default Applications]") add_missing()
+      if (section == "[Default Applications]") end_section()
       section = $0; print; if (section == "[Default Applications]") found = 1; next
     }
     section == "[Default Applications]" {
+      if ($0 ~ /^[ \t]*$/) { blanks = blanks $0 "\n"; next }
+      printf "%s", blanks; blanks = ""
       key = $0; sub(/=.*/, "", key)
       value = $0; sub(/^[^=]*=/, "", value)
       if (key in want) {
@@ -120,8 +126,8 @@ if [ -f "$mimeapps" ] && command -v google-chrome-stable >/dev/null 2>&1; then
     }
     { print }
     END {
-      if (section == "[Default Applications]") add_missing()
-      else if (!found) { print "[Default Applications]"; add_missing() }
+      if (section == "[Default Applications]") end_section()
+      else if (!found) { print "[Default Applications]"; end_section() }
     }
   ' "$mimeapps")"
   if [ "$updated" != "$(cat "$mimeapps")" ]; then

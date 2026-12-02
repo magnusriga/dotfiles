@@ -15,23 +15,58 @@
 #   Hyprland, it is the plain Chrome, which starts when none runs.
 # ==========================================================
 
+# Profile directory of the Chrome with process ID `$1`: empty for the plain Chrome,
+# fails when it cannot be told.
+# - Chrome may rewrite its `/proc/<pid>/cmdline` into one line with spaces, so the
+#   value runs to the end of that line and is cut back at spaces until the directory's
+#   `SingletonLock` (a link to `<host>-<pid>`) names this process.
+# - The last `--user-data-dir=` counts, as for Chrome.
+profile_dir_of() {
+  local pid="$1" dir cwd
+  dir="$(tr '\0' '\n' 2>/dev/null <"/proc/$pid/cmdline" | sed -n 's/.*--user-data-dir=//p' | tail -n 1)"
+  [ -n "$dir" ] || return 0
+  case "$dir" in
+  /*) ;;
+  *)
+    cwd="$(readlink "/proc/$pid/cwd" 2>/dev/null)" || return 1
+    dir="$cwd/$dir"
+    ;;
+  esac
+  while :; do
+    case "$(readlink "$dir/SingletonLock" 2>/dev/null)" in
+    *-"$pid")
+      printf '%s\n' "$dir"
+      return 0
+      ;;
+    esac
+    case "$dir" in
+    *" "*) dir="${dir% *}" ;;
+    *) return 1 ;;
+    esac
+  done
+}
+
 user_data_dir=""
 
 if command -v hyprctl >/dev/null 2>&1 && command -v jq >/dev/null 2>&1; then
-  # Lowest `focusHistoryID` is the window focused most recently, -1 one never focused.
   # Outside Hyprland `hyprctl` prints its error as plain text, which `jq` rejects.
+  # A shell that outlived an earlier Hyprland session (`tmux`) still names that
+  # session's instance, so the running one is asked next.
+  clients="$(hyprctl clients -j 2>/dev/null)"
+  if ! jq -e 'type == "array"' >/dev/null 2>&1 <<<"$clients"; then
+    clients="$(hyprctl -i 0 clients -j 2>/dev/null)"
+  fi
+  # Lowest `focusHistoryID` is the window focused most recently, -1 one never focused.
   while read -r pid; do
     exe="$(readlink "/proc/$pid/exe" 2>/dev/null)" || continue
     case "$exe" in
     /opt/google/chrome/*) ;;
     *) continue ;;
     esac
-    # One argument per line, so a profile directory with spaces stays whole.
-    user_data_dir="$(tr '\0' '\n' <"/proc/$pid/cmdline" 2>/dev/null | sed -n 's/^--user-data-dir=//p' | head -n 1)"
+    user_data_dir="$(profile_dir_of "$pid")" || continue
     break
-  done < <(hyprctl clients -j 2>/dev/null |
-    jq -r '[.[] | select((.class // "") | test("chrome"; "i"))]
-      | sort_by(if .focusHistoryID < 0 then infinite else .focusHistoryID end) | .[].pid' 2>/dev/null)
+  done < <(jq -r '[.[] | select((.class // "") | test("chrome"; "i"))]
+      | sort_by(if .focusHistoryID < 0 then infinite else .focusHistoryID end) | .[].pid' 2>/dev/null <<<"$clients")
 fi
 
 # `--` ends Chrome's switches, so an argument starting with `--` stays a link.
