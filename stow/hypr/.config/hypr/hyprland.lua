@@ -50,7 +50,8 @@ require("conf.animation")
 -- -----------------------------------------------------
 hl.on("hyprland.start", function()
   -- Export the display to systemd, then start the user services that need it.
-  hl.exec_cmd("dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP && systemctl --user reset-failed nfront-codex-chrome.service; systemctl --user start nfront-codex-chrome.service")
+  -- Chrome picks Wayland over Xwayland only when XDG_SESSION_TYPE says wayland.
+  hl.exec_cmd("dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE && systemctl --user reset-failed nfront-codex-chrome.service; systemctl --user start nfront-codex-chrome.service")
 end)
 
 -- -----------------------------------------------------
