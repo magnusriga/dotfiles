@@ -37,7 +37,6 @@ AUR_PACKAGES=(
   waypaper
   python-screeninfo
   xdg-desktop-portal-termfilechooser-hunkyburrito-git
-  epicenter-whispering-bin
   zoom
   teams-for-linux
   # Development.

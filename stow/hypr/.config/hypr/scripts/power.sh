@@ -70,9 +70,3 @@ if [[ "$1" == "suspend" ]]; then
   sleep 0.5
   systemctl suspend
 fi
-
-if [[ "$1" == "hibernate" ]]; then
-  echo ":: Hibernate"
-  sleep 1
-  systemctl hibernate
-fi

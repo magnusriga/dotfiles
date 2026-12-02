@@ -157,9 +157,6 @@ hl.window_rule({
 -- Suppress maximize events (apps you don't want auto-maximizing)
 hl.window_rule({ match = { class = ".*" }, suppress_event = "maximize" })
 
--- Autoplace Whispering on workspace 4 (`silent` = don't steal focus)
-hl.window_rule({ match = { class = [[^(Whispering)$]] }, workspace = "4 silent" })
-
 -- Don't animate wofi
 hl.layer_rule({ match = { namespace = [[^(wofi)$]] }, no_anim = true })
 
