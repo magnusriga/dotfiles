@@ -21,7 +21,7 @@
 #   value runs to the end of that line and is cut back at spaces until the directory's
 #   `SingletonLock` (a link to `<host>-<pid>`) names this process.
 # - The last `--user-data-dir=` counts, as for Chrome.
-profile_dir_of() {
+function profile_dir_of() {
   local pid="$1" dir cwd
   dir="$(tr '\0' '\n' 2>/dev/null <"/proc/$pid/cmdline" | sed -n 's/.*--user-data-dir=//p' | tail -n 1)"
   [ -n "$dir" ] || return 0
