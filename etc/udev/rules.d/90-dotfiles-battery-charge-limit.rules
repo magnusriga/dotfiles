@@ -1,0 +1,39 @@
+# Battery health: stop charging at 90 % and start again below 80 %, on any
+# laptop whose battery driver offers charge thresholds (ThinkPad and others).
+# Batteries without them, and desktops, match nothing here. A Framework laptop
+# keeps its limit in the BIOS setup, its kernel driver leaves it to the BIOS.
+# Installed by `scripts/setup_services.sh`.
+# - The start threshold must stay at or below the end threshold, and drivers
+#   such as thinkpad_acpi reject a write that would break that. So the end
+#   threshold is written first, which works from the factory default, and once
+#   more after the start threshold, for a battery whose start was left above 90
+#   (for example by Lenovo Vantage on Windows).
+# - Laptop drivers such as thinkpad_acpi add the threshold files to a battery
+#   that is already there, without telling udev, so at boot the battery's own
+#   event can come too early. When one of those drivers finishes loading, every
+#   battery gets a `change` event, which this rule also matches. On ASUS
+#   laptops the battery is set up by asus_nb_wmi or eeepc_wmi, which load after
+#   asus_wmi. uniwill sets its battery up after its module has loaded, so its
+#   `bind` event is the one to wait for. The value tests keep repeated events
+#   from writing again.
+ACTION=="add", SUBSYSTEM=="module", KERNEL=="thinkpad_acpi|asus_nb_wmi|eeepc_wmi|dell_laptop|huawei_wmi|lg_laptop|msi_ec|system76_acpi|toshiba_acpi|fujitsu_laptop|samsung_galaxybook|oxpec|cros_charge_control", \
+  RUN+="/usr/bin/udevadm trigger --action=change --subsystem-match=power_supply --attr-match=type=Battery"
+ACTION=="bind", SUBSYSTEM=="platform", DRIVER=="uniwill", \
+  RUN+="/usr/bin/udevadm trigger --action=change --subsystem-match=power_supply --attr-match=type=Battery"
+ACTION!="add|change", GOTO="dotfiles_battery_charge_limit_end"
+SUBSYSTEM!="power_supply", GOTO="dotfiles_battery_charge_limit_end"
+ATTR{type}!="Battery", GOTO="dotfiles_battery_charge_limit_end"
+
+# LG and Toshiba (Dynabook) laptops offer one limit only, 80 %. Asked for 90,
+# LG refuses and Toshiba charges to full.
+ATTR{[dmi/id]sys_vendor}=="LG Electronics*|TOSHIBA*|Dynabook*", GOTO="dotfiles_battery_charge_limit_80"
+
+TEST=="charge_control_end_threshold", ATTR{charge_control_end_threshold}!="90", ATTR{charge_control_end_threshold}="90"
+TEST=="charge_control_start_threshold", ATTR{charge_control_start_threshold}!="80", ATTR{charge_control_start_threshold}="80"
+TEST=="charge_control_end_threshold", ATTR{charge_control_end_threshold}!="90", ATTR{charge_control_end_threshold}="90"
+GOTO="dotfiles_battery_charge_limit_end"
+
+LABEL="dotfiles_battery_charge_limit_80"
+TEST=="charge_control_end_threshold", ATTR{charge_control_end_threshold}!="80", ATTR{charge_control_end_threshold}="80"
+
+LABEL="dotfiles_battery_charge_limit_end"

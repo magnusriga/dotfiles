@@ -1,0 +1,7 @@
+# Runtime power management for network controllers (PCI class 0x02): an idle
+# device, such as an Ethernet port without a cable, powers down until it is
+# needed. Drivers that do not support it keep the device on.
+# Some chips fail to wake when a cable is plugged in. If that happens, delete
+# this file and reboot.
+# Installed by `scripts/setup_services.sh`, on machines with a laptop battery only.
+ACTION=="add|bind|change", SUBSYSTEM=="pci", ATTR{class}=="0x02*", ATTR{power/control}="auto"

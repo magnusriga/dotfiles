@@ -43,7 +43,38 @@ get_battery() {
   [ -z "$bat" ] && return
   capacity=$(cat "$bat/capacity" 2>/dev/null)
   status=$(cat "$bat/status" 2>/dev/null)
+  # Plugged in: the status alone does not say so, a battery held at its charge
+  # limit reads "Not charging" and one told to run the laptop reads "Discharging".
+  case "$status" in
+    "Not charging" | "Discharging")
+      if [ "$(on_external_power)" = "yes" ]; then
+        local limit
+        limit=$(cat "$bat/charge_control_end_threshold" 2>/dev/null)
+        if [ "$status" = "Not charging" ] && [ -n "$limit" ] && [ "$limit" -lt 100 ] && [ "$capacity" -ge $((limit - 10)) ]; then
+          status="Plugged in, charging paused by the $limit% battery health limit"
+        else
+          status="Plugged in, $(echo "$status" | tr '[:upper:]' '[:lower:]')"
+        fi
+      fi
+      ;;
+  esac
   echo "$capacity|$status"
+}
+
+# "yes" when a charger is connected: a mains adapter or USB-C power source that is online.
+on_external_power() {
+  local supply
+  for supply in /sys/class/power_supply/*; do
+    case "$(cat "$supply/type" 2>/dev/null)" in
+      Mains | USB)
+        if [ "$(cat "$supply/online" 2>/dev/null)" = "1" ]; then
+          echo "yes"
+          return
+        fi
+        ;;
+    esac
+  done
+  echo "no"
 }
 
 format_output() {
@@ -61,15 +92,25 @@ format_output() {
   bat=$(get_battery)
   cap="${bat%%|*}"
   st="${bat##*|}"
-  [ "$st" = "Charging" ] && bolt="\uf0e7 "
+  case "$st" in
+    "Charging") bolt="\uf0e7 " ;;
+    "Plugged in"*) bolt="\uf1e6 " ;;
+  esac
+
+  # Low-battery warnings while the battery drains, also on a charger too weak to run the laptop.
+  local draining=true
+  case "$st" in
+    "Plugged in, discharging") ;;
+    "Charging" | "Plugged in"*) draining=false ;;
+  esac
 
   local text tooltip class="power-$profile"
   if [ -n "$cap" ]; then
     text=$(printf '%b %b%s%%' "$icon" "$bolt" "$cap")
     tooltip="$label\\n$st — $cap%"
-    if [ "$cap" -le 15 ] && [ "$st" != "Charging" ]; then
+    if [ "$cap" -le 15 ] && [ "$draining" = true ]; then
       class="$class critical"
-    elif [ "$cap" -le 30 ] && [ "$st" != "Charging" ]; then
+    elif [ "$cap" -le 30 ] && [ "$draining" = true ]; then
       class="$class warning"
     fi
   else

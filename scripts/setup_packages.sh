@@ -51,6 +51,8 @@ COMMON_PACKAGES=(
   pipewire pipewire-pulse pipewire-alsa pipewire-jack wireplumber
   bluez blueman
   tuned tuned-ppd
+  # Firmware updates from LVFS (`fwupdmgr get-updates`).
+  fwupd
   cups
   linux-firmware
   # Desktop: Hyprland session and its helpers.
