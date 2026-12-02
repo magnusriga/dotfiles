@@ -2,7 +2,8 @@
 
 # ==========================================================
 # Fonts no package provides, installed for all users in `/usr/local/share/fonts`.
-# - From packages (`setup_packages.sh`): Nerd Fonts (Arch), Inter, Lato, Noto, Fira.
+# - From packages (`setup_packages.sh`): Nerd Fonts (Arch), Font Awesome (Arch),
+#   Inter, Lato, Noto, Fira.
 # - Each font set is downloaded completely before it replaces the installed
 #   one, so a failed download never leaves a half-installed set.
 # ==========================================================
@@ -30,6 +31,28 @@ if [ "$DISTRO" = "ubuntu" ]; then
     curl -fsSL "https://github.com/ryanoasis/nerd-fonts/releases/latest/download/$font.tar.xz" | tar xJ -C "$DOWNLOADS/NerdFonts"
   done
   install_font_set NerdFonts "$DOWNLOADS/NerdFonts"
+fi
+
+# ==========================================================
+# Font Awesome 7 (Free, Brands), latest 7.x release, as OTF.
+# - waybar's `style.css` names the families "Font Awesome 7 Free" and
+#   "Font Awesome 7 Brands". Ubuntu's `fonts-font-awesome` is version 4.7
+#   ("FontAwesome"), without the icons added since 5.0 (robot, fan, ...).
+# - OTF, because GTK (Pango, HarfBuzz) cannot read the WOFF2 files.
+# Arch: `pacman` (`otf-font-awesome`).
+# ==========================================================
+if [ "$DISTRO" = "ubuntu" ]; then
+  fa_url=$(curl -fsSL "https://api.github.com/repos/FortAwesome/Font-Awesome/releases?per_page=100" |
+    python3 -c 'import json, sys
+for release in json.load(sys.stdin):
+    if release["tag_name"].startswith("7.") and not release["prerelease"]:
+        print(next(a["browser_download_url"] for a in release["assets"] if a["name"].endswith("-desktop.zip")))
+        break')
+  [ -n "$fa_url" ] || die "No Font Awesome 7 release found."
+  curl -fsSL -o "$DOWNLOADS/fontawesome.zip" "$fa_url"
+  mkdir "$DOWNLOADS/FontAwesome"
+  unzip -q -j -d "$DOWNLOADS/FontAwesome" "$DOWNLOADS/fontawesome.zip" '*/otfs/*.otf'
+  install_font_set FontAwesome "$DOWNLOADS/FontAwesome"
 fi
 
 # ==========================================================

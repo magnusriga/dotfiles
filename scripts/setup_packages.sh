@@ -97,11 +97,14 @@ if [ "$DISTRO" = "arch" ]; then
     HARDWARE_PACKAGES+=("$(pacman -Qqo "$vmlinuz")-headers")
   done
 
-  # Packages an OS installer profile may have put in that conflict with the ones
-  # below. `pacman --noconfirm` answers "no" to replacing them, so they go first:
-  # `<installed>=<replaced by>`.
+  # Packages an OS installer profile or an earlier setup may have put in that
+  # conflict with or are superseded by the ones below. `pacman --noconfirm`
+  # answers "no" to replacing them, so they go first: `<installed>=<replaced by>`.
+  # - `woff2-font-awesome`: GTK (Pango, HarfBuzz) cannot read WOFF2 fonts, so
+  #   waybar drew Font Awesome 5+ icons as missing glyphs.
   for conflict in power-profiles-daemon=tuned-ppd jack2=pipewire-jack pulseaudio=pipewire-pulse \
-    pulseaudio-bluetooth=pipewire-pulse rust=rustup gnu-netcat=openbsd-netcat jre-openjdk=jdk-openjdk; do
+    pulseaudio-bluetooth=pipewire-pulse rust=rustup gnu-netcat=openbsd-netcat jre-openjdk=jdk-openjdk \
+    woff2-font-awesome=otf-font-awesome; do
     # `pacman -Q` also answers for a package that only provides the name.
     if [ "$(pacman -Qq "${conflict%%=*}" 2>/dev/null)" = "${conflict%%=*}" ]; then
       echo "Removing ${conflict%%=*}, replaced by ${conflict#*=}."
@@ -136,7 +139,7 @@ if [ "$DISTRO" = "arch" ]; then
     ctags \
     openssh \
     inetutils iproute2 iputils bind doggo openbsd-netcat \
-    woff2-font-awesome \
+    otf-font-awesome \
     ttf-jetbrains-mono-nerd ttf-cascadia-code-nerd ttf-nerd-fonts-symbols \
     ttf-fira-sans ttf-fira-code ttf-firacode-nerd ttf-dejavu \
     noto-fonts noto-fonts-emoji noto-fonts-cjk noto-fonts-extra \
