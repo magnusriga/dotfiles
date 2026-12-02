@@ -18,22 +18,24 @@
 user_data_dir=""
 
 if command -v hyprctl >/dev/null 2>&1 && command -v jq >/dev/null 2>&1; then
-  # Lowest `focusHistoryID` is the window focused most recently.
+  # Lowest `focusHistoryID` is the window focused most recently, -1 one never focused.
+  # Outside Hyprland `hyprctl` prints its error as plain text, which `jq` rejects.
   while read -r pid; do
     exe="$(readlink "/proc/$pid/exe" 2>/dev/null)" || continue
     case "$exe" in
     /opt/google/chrome/*) ;;
     *) continue ;;
     esac
-    # Chrome may rewrite its command line into one string, so match on words.
-    user_data_dir="$(tr '\0' ' ' <"/proc/$pid/cmdline" | grep -o -- '--user-data-dir=[^ ]*' | head -n 1)"
-    user_data_dir="${user_data_dir#--user-data-dir=}"
+    # One argument per line, so a profile directory with spaces stays whole.
+    user_data_dir="$(tr '\0' '\n' <"/proc/$pid/cmdline" 2>/dev/null | sed -n 's/^--user-data-dir=//p' | head -n 1)"
     break
   done < <(hyprctl clients -j 2>/dev/null |
-    jq -r '[.[] | select(.class | test("chrome"; "i"))] | sort_by(.focusHistoryID) | .[].pid')
+    jq -r '[.[] | select((.class // "") | test("chrome"; "i"))]
+      | sort_by(if .focusHistoryID < 0 then infinite else .focusHistoryID end) | .[].pid' 2>/dev/null)
 fi
 
+# `--` ends Chrome's switches, so an argument starting with `--` stays a link.
 if [ -n "$user_data_dir" ]; then
-  exec google-chrome-stable --user-data-dir="$user_data_dir" "$@"
+  exec google-chrome-stable --user-data-dir="$user_data_dir" -- "$@"
 fi
-exec google-chrome-stable "$@"
+exec google-chrome-stable -- "$@"

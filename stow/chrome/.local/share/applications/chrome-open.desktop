@@ -1,6 +1,7 @@
 [Desktop Entry]
 Name=Google Chrome (last used window)
 Comment=Opens links in the Chrome window used last, see ~/.local/bin/chrome-open
+TryExec=google-chrome-stable
 Exec=chrome-open %U
 Icon=google-chrome
 Terminal=false

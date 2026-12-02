@@ -90,6 +90,48 @@ while IFS= read -r -d '' file; do
 done < <(cd "$SEED_DIR" && find . -type f -printf '%P\0')
 
 # ==========================================================
+# Web links open in the Chrome window used last (`chrome/.local/bin/chrome-open`).
+# `~/.config/mimeapps.list` is only seeded once, so on machines set up earlier its
+# web types still name `google-chrome.desktop`. Those entries, and missing ones,
+# move to `chrome-open.desktop`. Any other choice is kept.
+# ==========================================================
+mimeapps="$HOME/.config/mimeapps.list"
+chrome_open_desktop="$STOW_DIR/chrome/.local/share/applications/chrome-open.desktop"
+if [ -f "$mimeapps" ] && command -v google-chrome-stable >/dev/null 2>&1; then
+  web_types="$(sed -n 's/^MimeType=//p' "$chrome_open_desktop")"
+  updated="$(awk -v types="$web_types" '
+    function add_missing(  i) {
+      for (i = 1; i <= n; i++) if (list[i] != "" && !(list[i] in seen)) print list[i] "=chrome-open.desktop"
+    }
+    BEGIN { n = split(types, list, ";"); for (i = 1; i <= n; i++) if (list[i] != "") want[list[i]] = 1 }
+    /^\[/ {
+      if (section == "[Default Applications]") add_missing()
+      section = $0; print; if (section == "[Default Applications]") found = 1; next
+    }
+    section == "[Default Applications]" {
+      key = $0; sub(/=.*/, "", key)
+      value = $0; sub(/^[^=]*=/, "", value)
+      if (key in want) {
+        seen[key] = 1
+        if (value == "" || value == "google-chrome.desktop" || value == "google-chrome.desktop;") {
+          print key "=chrome-open.desktop"; next
+        }
+      }
+    }
+    { print }
+    END {
+      if (section == "[Default Applications]") add_missing()
+      else if (!found) { print "[Default Applications]"; add_missing() }
+    }
+  ' "$mimeapps")"
+  if [ "$updated" != "$(cat "$mimeapps")" ]; then
+    # Written in place, so a link stays a link.
+    printf '%s\n' "$updated" >"$mimeapps"
+    echo "Web links in $mimeapps now open through chrome-open.desktop."
+  fi
+fi
+
+# ==========================================================
 # Convenience links for tools the distributions name differently.
 # ==========================================================
 # Ubuntu names `fd` and `bat` differently.
