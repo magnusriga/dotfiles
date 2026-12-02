@@ -133,11 +133,12 @@ export PACMAN_HOME="${XDG_CONFIG_HOME:-$HOME/.config}/pacman"
 # ================================================================
 # Browser for links opened from the terminal: the Chrome window used last
 # (`chrome/.local/bin/chrome-open`).
-# - Only once `setup_dotfiles.sh` has linked it and Chrome is installed. Otherwise
-#   tools fall back to `xdg-open` or print the link, which a missing command
-#   would stop.
+# - Only once `setup_dotfiles.sh` has linked it, so it never names a missing command.
+# - Also without Chrome or a display: `chrome-open` then shows the link. With
+#   `BROWSER` unset, tools would open it in `lynx` in the terminal (installed by
+#   `setup_packages.sh`) and wait until it is closed.
 # ================================================================
-if [ -x "$HOME/.local/bin/chrome-open" ] && command -v google-chrome-stable >/dev/null 2>&1; then
+if [ -x "$HOME/.local/bin/chrome-open" ]; then
   export BROWSER="$HOME/.local/bin/chrome-open"
 fi
 

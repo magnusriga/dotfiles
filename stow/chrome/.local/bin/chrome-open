@@ -46,13 +46,38 @@ function profile_dir_of() {
   done
 }
 
+# Succeeds when this shell can reach a display. A `tmux` shell keeps the
+# `WAYLAND_DISPLAY` and `DISPLAY` of the session it was started in, also after that
+# session ended, so the display's socket must still exist. A remote X display
+# (`host:N`) counts as reachable.
+function has_display() {
+  local wayland="${WAYLAND_DISPLAY:-}" x="${DISPLAY:-}"
+  if [ -n "$wayland" ]; then
+    case "$wayland" in
+    /*) ;;
+    *) wayland="${XDG_RUNTIME_DIR:-/run/user/$UID}/$wayland" ;;
+    esac
+    [ ! -S "$wayland" ] || return 0
+  fi
+  case "$x" in
+  "") return 1 ;;
+  :*)
+    x="${x#:}"
+    [ -S "/tmp/.X11-unix/X${x%%.*}" ]
+    ;;
+  *) return 0 ;;
+  esac
+}
+
 # Without a display nobody sits at this screen: over SSH a running Chrome would
 # take the link on the machine's own screen, and a new Chrome would fail unseen
-# after this script returned. So fail here instead: the tool that called this then
-# shows the link to open by hand.
-if [ -z "${WAYLAND_DISPLAY:-}" ] && [ -z "${DISPLAY:-}" ]; then
-  echo "chrome-open: no display to open Chrome on." >&2
-  exit 1
+# after this script returned. So the link is shown here, to open by hand.
+# - Succeeds all the same. On a failure Python tools (`aws login`) go on to a text
+#   browser such as `lynx` in the terminal, and wait until it is closed.
+if ! has_display; then
+  echo "chrome-open: no display here. Open this link by hand:" >&2
+  printf '  %s\n' "$@" >&2
+  exit 0
 fi
 
 user_data_dir=""
@@ -79,7 +104,8 @@ if command -v hyprctl >/dev/null 2>&1 && command -v jq >/dev/null 2>&1; then
 fi
 
 command -v google-chrome-stable >/dev/null 2>&1 || {
-  echo "chrome-open: google-chrome-stable is not installed." >&2
+  echo "chrome-open: google-chrome-stable is not installed. Open this link by hand:" >&2
+  printf '  %s\n' "$@" >&2
   exit 127
 }
 
