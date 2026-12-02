@@ -40,6 +40,8 @@ COMMON_PACKAGES=(
   zsh zsh-autosuggestions zsh-syntax-highlighting fish tmux vim
   bat fastfetch fzf glow jq lazygit lynx ripgrep zoxide starship eza neovim
   btop htop lsof net-tools nmap socat strace sysstat
+  # Battery and power diagnostics: power draw, Wi-Fi power save, NVMe power states.
+  powertop iw nvme-cli
   shellcheck inotify-tools
   # Media, documents, graphics.
   ffmpeg imagemagick chafa potrace inkscape gimp evince gnuplot
