@@ -49,8 +49,8 @@ if ! online; then
 fi
 
 # Open the browser without waiting for it.
-# - Each sign-in below opens the browser with `xdg-open` or `$BROWSER` and waits
-#   for that command to end before it checks for the approval or asks for the
+# - gh, Doppler, Terraform and Docker open the browser with `xdg-open` or `$BROWSER`
+#   and wait for that command to end before they check for the approval or ask for the
 #   token. When no browser window is open yet, as right after login, that command
 #   is the browser itself and only ends when the browser is closed: the terminal
 #   then sat still after the approval in the browser.
@@ -58,12 +58,24 @@ fi
 #   real one in a session of its own and returns at once. In its own session the
 #   browser also stays open when Ctrl-C skips a sign-in.
 REAL_XDG_OPEN=$(command -v xdg-open || true)
-if [ -n "$REAL_XDG_OPEN" ] && command -v setsid >/dev/null; then
-  BROWSER_SHIM_DIR=$(mktemp -d "$XDG_RUNTIME_DIR/signin-browser.XXXXXX")
+SETSID=$(command -v setsid || true)
+# Without the folder nothing changes: an empty one would put the current folder in `PATH`.
+if [ -n "$REAL_XDG_OPEN" ] && [ -n "$SETSID" ] &&
+  BROWSER_SHIM_DIR=$(mktemp -d "$XDG_RUNTIME_DIR/signin-browser.XXXXXX") && [ -d "$BROWSER_SHIM_DIR" ]; then
   trap 'rm -rf "$BROWSER_SHIM_DIR"' EXIT
-  # The real `xdg-open` gets the `BROWSER` this script started with.
-  printf '#!/usr/bin/env bash\nBROWSER=%q exec setsid -f %q "$@" </dev/null >/dev/null 2>&1\n' \
-    "${BROWSER:-}" "$REAL_XDG_OPEN" >"$BROWSER_SHIM_DIR/xdg-open"
+  # The real `xdg-open`, and the browser it starts, get `PATH`, `BROWSER` and
+  # `GH_BROWSER` as this script started with them, so nothing points at the stand-in.
+  shim_env=(PATH="$PATH")
+  for var in BROWSER GH_BROWSER; do
+    if [ -n "${!var+set}" ]; then shim_env+=("$var=${!var}"); else shim_env=(-u "$var" "${shim_env[@]}"); fi
+  done
+  {
+    echo '#!/usr/bin/env bash'
+    printf 'exec env'
+    printf ' %q' "${shim_env[@]}" "$SETSID" -f "$REAL_XDG_OPEN"
+    printf ' "$@" </dev/null >/dev/null 2>&1\n'
+  } >"$BROWSER_SHIM_DIR/xdg-open"
+  unset shim_env var
   chmod +x "$BROWSER_SHIM_DIR/xdg-open"
   export PATH="$BROWSER_SHIM_DIR:$PATH"
   # `BROWSER`: Python tools such as `aws login`. `GH_BROWSER`: wins over gh's own setting.
