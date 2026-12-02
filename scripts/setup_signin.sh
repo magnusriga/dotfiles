@@ -48,6 +48,28 @@ if ! online; then
   trap 'echo; echo "(skipped)"' INT
 fi
 
+# Open the browser without waiting for it.
+# - Each sign-in below opens the browser with `xdg-open` or `$BROWSER` and waits
+#   for that command to end before it checks for the approval or asks for the
+#   token. When no browser window is open yet, as right after login, that command
+#   is the browser itself and only ends when the browser is closed: the terminal
+#   then sat still after the approval in the browser.
+# - A stand-in `xdg-open`, first in `PATH` and named in `BROWSER`, starts the
+#   real one in a session of its own and returns at once. In its own session the
+#   browser also stays open when Ctrl-C skips a sign-in.
+REAL_XDG_OPEN=$(command -v xdg-open || true)
+if [ -n "$REAL_XDG_OPEN" ] && command -v setsid >/dev/null; then
+  BROWSER_SHIM_DIR=$(mktemp -d "$XDG_RUNTIME_DIR/signin-browser.XXXXXX")
+  trap 'rm -rf "$BROWSER_SHIM_DIR"' EXIT
+  # The real `xdg-open` gets the `BROWSER` this script started with.
+  printf '#!/usr/bin/env bash\nBROWSER=%q exec setsid -f %q "$@" </dev/null >/dev/null 2>&1\n' \
+    "${BROWSER:-}" "$REAL_XDG_OPEN" >"$BROWSER_SHIM_DIR/xdg-open"
+  chmod +x "$BROWSER_SHIM_DIR/xdg-open"
+  export PATH="$BROWSER_SHIM_DIR:$PATH"
+  # `BROWSER`: Python tools such as `aws login`. `GH_BROWSER`: wins over gh's own setting.
+  export BROWSER="$BROWSER_SHIM_DIR/xdg-open" GH_BROWSER="$BROWSER_SHIM_DIR/xdg-open"
+fi
+
 # Written once nothing is left, read by `hypr/scripts/signin.sh`.
 DONE_MARKER="${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles/signin-done"
 
