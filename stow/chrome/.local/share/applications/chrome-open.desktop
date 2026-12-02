@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Google Chrome (last used window)
+Comment=Opens links in the Chrome window used last, see ~/.local/bin/chrome-open
+Exec=chrome-open %U
+Icon=google-chrome
+Terminal=false
+Type=Application
+NoDisplay=true
+MimeType=x-scheme-handler/http;x-scheme-handler/https;text/html;application/xhtml+xml;application/x-extension-htm;application/x-extension-html;application/x-extension-shtml;application/x-extension-xhtml;application/x-extension-xht;

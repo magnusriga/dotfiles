@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+
+# ==========================================================
+# Opens URLs in the Chrome window used last, as a new tab.
+# - Default handler for web links (`chrome-open.desktop`, `seed/.config/mimeapps.list`)
+#   and `$BROWSER` (`shell/.exports`), so links from the terminal (`claude` sign in,
+#   `gh auth login`) land there.
+# - Each Chrome profile directory (`--user-data-dir`) is its own Chrome. A URL only
+#   reaches a running Chrome when it is started with the same directory, otherwise
+#   another Chrome opens its own window. The agents' Chrome
+#   (`nfront-codex-chrome.service`) uses `~/.cache/nfront-codex-chrome`, the plain
+#   `google-chrome-stable` uses `~/.config/google-chrome`.
+# - So the profile directory is taken from the Chrome that owns the most recently
+#   focused Chrome window in Hyprland. Without a Chrome window, or outside
+#   Hyprland, it is the plain Chrome, which starts when none runs.
+# ==========================================================
+
+user_data_dir=""
+
+if command -v hyprctl >/dev/null 2>&1 && command -v jq >/dev/null 2>&1; then
+  # Lowest `focusHistoryID` is the window focused most recently.
+  while read -r pid; do
+    exe="$(readlink "/proc/$pid/exe" 2>/dev/null)" || continue
+    case "$exe" in
+    /opt/google/chrome/*) ;;
+    *) continue ;;
+    esac
+    # Chrome may rewrite its command line into one string, so match on words.
+    user_data_dir="$(tr '\0' ' ' <"/proc/$pid/cmdline" | grep -o -- '--user-data-dir=[^ ]*' | head -n 1)"
+    user_data_dir="${user_data_dir#--user-data-dir=}"
+    break
+  done < <(hyprctl clients -j 2>/dev/null |
+    jq -r '[.[] | select(.class | test("chrome"; "i"))] | sort_by(.focusHistoryID) | .[].pid')
+fi
+
+if [ -n "$user_data_dir" ]; then
+  exec google-chrome-stable --user-data-dir="$user_data_dir" "$@"
+fi
+exec google-chrome-stable "$@"

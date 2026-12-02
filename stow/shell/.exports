@@ -131,9 +131,10 @@ export BUILD_HOME="$HOME/build"
 export PACMAN_HOME="${XDG_CONFIG_HOME:-$HOME/.config}/pacman"
 
 # ================================================================
-# Make Google Chrome Default Browser
+# Browser for links opened from the terminal: the Chrome window used last
+# (`chrome/.local/bin/chrome-open`).
 # ================================================================
-export BROWSER=google-chrome
+export BROWSER=chrome-open
 
 # ================================================================
 # Set Ripgrep Configuration File
