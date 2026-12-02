@@ -69,8 +69,18 @@ if command -v hyprctl >/dev/null 2>&1 && command -v jq >/dev/null 2>&1; then
       | sort_by(if .focusHistoryID < 0 then infinite else .focusHistoryID end) | .[].pid' 2>/dev/null <<<"$clients")
 fi
 
+command -v google-chrome-stable >/dev/null 2>&1 || {
+  echo "chrome-open: google-chrome-stable is not installed." >&2
+  exit 127
+}
+
+args=()
+[ -z "$user_data_dir" ] || args+=(--user-data-dir="$user_data_dir")
 # `--` ends Chrome's switches, so an argument starting with `--` stays a link.
-if [ -n "$user_data_dir" ]; then
-  exec google-chrome-stable --user-data-dir="$user_data_dir" -- "$@"
-fi
-exec google-chrome-stable -- "$@"
+args+=(-- "$@")
+
+# Returns at once, also when this starts Chrome. Tools such as `gh`, `doppler` and
+# `terraform` wait for the opener to end before they go on, and a Chrome started
+# here only ends when it is closed. In its own session, without the terminal,
+# Chrome also stays open when the terminal that opened it closes.
+setsid -f google-chrome-stable "${args[@]}" </dev/null >/dev/null 2>&1
