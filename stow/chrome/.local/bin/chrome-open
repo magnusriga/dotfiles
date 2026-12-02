@@ -47,6 +47,7 @@ function profile_dir_of() {
 }
 
 user_data_dir=""
+found=""
 
 if command -v hyprctl >/dev/null 2>&1 && command -v jq >/dev/null 2>&1; then
   # Outside Hyprland `hyprctl` prints its error as plain text, which `jq` rejects.
@@ -64,6 +65,7 @@ if command -v hyprctl >/dev/null 2>&1 && command -v jq >/dev/null 2>&1; then
     *) continue ;;
     esac
     user_data_dir="$(profile_dir_of "$pid")" || continue
+    found=1
     break
   done < <(jq -r '[.[] | select((.class // "") | test("chrome"; "i"))]
       | sort_by(if .focusHistoryID < 0 then infinite else .focusHistoryID end) | .[].pid' 2>/dev/null <<<"$clients")
@@ -73,6 +75,14 @@ command -v google-chrome-stable >/dev/null 2>&1 || {
   echo "chrome-open: google-chrome-stable is not installed." >&2
   exit 127
 }
+
+# Without a running Chrome to take the link, a new one needs a display. Over SSH or
+# on a machine without a desktop it would fail unseen after this script returned,
+# so fail here instead: the tool that called this then shows the link to open by hand.
+if [ -z "$found" ] && [ -z "${WAYLAND_DISPLAY:-}" ] && [ -z "${DISPLAY:-}" ]; then
+  echo "chrome-open: no display to open Chrome on." >&2
+  exit 1
+fi
 
 args=()
 [ -z "$user_data_dir" ] || args+=(--user-data-dir="$user_data_dir")
