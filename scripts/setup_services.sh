@@ -143,8 +143,8 @@ fi
 # User units (linked by `stow` in `setup_dotfiles.sh`).
 # - `gcr-ssh-agent.socket`: SSH keys served by gnome-keyring, unlocked at login.
 # - `rclone-mount@<remote>.service`: Google Drive mounts.
-# - `nfront-codex-chrome.service` is not enabled: it needs the display, so the
-#   Hyprland session starts it (`hypr/hyprland.lua`).
+# - `nfront-codex-chrome.service` is not enabled: it needs the display, so
+#   `~/.codex/bin/ensure-nfront-codex-chrome` starts it when agents need it.
 # - `trash-empty.timer`: Daily removal of trashed files older than 30 days.
 # ==========================================================
 systemctl --user enable \
