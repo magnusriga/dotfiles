@@ -61,7 +61,6 @@ COMMON_PACKAGES=(
   brightnessctl playerctl pavucontrol pasystray
   grim slurp wl-clipboard cliphist
   nwg-look nwg-displays
-  gnome-keyring seahorse
   gnome-control-center gnome-calculator gnome-calendar loupe
   qalculate-gtk file-roller tumbler
   papirus-icon-theme breeze qt6ct
@@ -104,9 +103,12 @@ if [ "$DISTRO" = "arch" ]; then
   # answers "no" to replacing them, so they go first: `<installed>=<replaced by>`.
   # - `woff2-font-awesome`: GTK (Pango, HarfBuzz) cannot read WOFF2 fonts, so
   #   waybar drew Font Awesome 5+ icons as missing glyphs.
+  # - `gnome-keyring`: Its daemon aborts when many clients open sessions at once
+  #   (parallel Codex runs), and comes back locked, which shows as an unlock
+  #   prompt. `seahorse` depends on it, `oo7-cli` lists and edits items instead.
   for conflict in power-profiles-daemon=tuned-ppd jack2=pipewire-jack pulseaudio=pipewire-pulse \
     pulseaudio-bluetooth=pipewire-pulse rust=rustup gnu-netcat=openbsd-netcat jre-openjdk=jdk-openjdk \
-    woff2-font-awesome=otf-font-awesome; do
+    woff2-font-awesome=otf-font-awesome seahorse=oo7 gnome-keyring=oo7; do
     # `pacman -Q` also answers for a package that only provides the name.
     if [ "$(pacman -Qq "${conflict%%=*}" 2>/dev/null)" = "${conflict%%=*}" ]; then
       echo "Removing ${conflict%%=*}, replaced by ${conflict#*=}."
@@ -161,7 +163,7 @@ if [ "$DISTRO" = "arch" ]; then
     layer-shell-qt nlohmann-json cpio vulkan-headers \
     gpu-screen-recorder \
     python-openai-whisper \
-    gcr-4 \
+    oo7 gcr-4 \
     gvfs \
     figlet gum \
     xdg-desktop-portal-gtk \
@@ -297,6 +299,7 @@ else
     libjsoncpp-dev \
     ninja-build qt6-base-dev libasound2-dev \
     git-delta \
+    gnome-keyring seahorse \
     gh \
     hcloud-cli kind resvg \
     tree-sitter-cli \

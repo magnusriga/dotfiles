@@ -141,12 +141,27 @@ fi
 
 # ==========================================================
 # User units (linked by `stow` in `setup_dotfiles.sh`).
-# - `gcr-ssh-agent.socket`: SSH keys served by gnome-keyring, unlocked at login.
+# - `gcr-ssh-agent.socket`: SSH keys, their passphrases come from the keyring.
 # - `rclone-mount@<remote>.service`: Google Drive mounts.
 # - `nfront-codex-chrome.service` is not enabled: it needs the display, so
 #   `~/.codex/bin/ensure-nfront-codex-chrome` starts it when agents need it.
 # - `trash-empty.timer`: Daily removal of trashed files older than 30 days.
 # ==========================================================
+# Keyring on Arch: `oo7-daemon`, unlocked with the login password by `pam_oo7`.
+# - `/etc/pam.d/sddm` as packaged names `pam_gnome_keyring`, which is not
+#   installed: without this change nothing unlocks the keyring at login and the
+#   first program to use it shows an unlock prompt.
+# - `oo7` ships no D-Bus activation file, so the service is enabled here.
+# - Without `oo7` (Ubuntu) gnome-keyring stays, with the PAM lines as packaged.
+if [ -e /usr/lib/security/pam_oo7.so ]; then
+  sudo sed -i -E \
+    -e 's|^(-?auth\s+optional\s+)pam_gnome_keyring\.so.*$|\1pam_oo7.so|' \
+    -e 's|^(-?password\s+optional\s+)pam_gnome_keyring\.so.*$|\1pam_oo7.so|' \
+    -e 's|^(-?session\s+optional\s+)pam_gnome_keyring\.so.*$|\1pam_oo7.so auto_start|' \
+    /etc/pam.d/sddm
+  systemctl --user enable oo7-daemon.service
+fi
+
 systemctl --user enable \
   gcr-ssh-agent.socket \
   rclone-mount@personal.service \

@@ -16,11 +16,10 @@ export XDG_CONFIG_HOME=$HOME/.config
 export COLORTERM="truecolor"
 
 # ================================================================
-# SSH agent socket — provided by gcr-ssh-agent (gnome-keyring successor).
+# SSH agent socket, provided by gcr-ssh-agent.
 # Enabled via `systemctl --user enable gcr-ssh-agent.socket` in scripts/setup_services.sh.
-# PAM unlocks the login keyring at SDDM login; the SSH key passphrase is
-# retrieved automatically after being saved once via seahorse.
-# See https://wiki.archlinux.org/title/GNOME/Keyring#SSH_keys
+# PAM unlocks the login keyring at SDDM login, and the SSH key passphrase is
+# read from it after being saved once at the first `ssh-add`.
 # ================================================================
 export SSH_AUTH_SOCK="${XDG_RUNTIME_DIR}/gcr/ssh"
 

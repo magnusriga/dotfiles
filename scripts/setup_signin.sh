@@ -153,7 +153,7 @@ if sign_in "GitHub CLI" "gh auth status --hostname github.com" \
     fi
     # A new key per machine, `ssh-keygen` asks for its passphrase.
     [ -f "$HOME/.ssh/id_ed25519" ] || ssh-keygen -t ed25519 -f "$HOME/.ssh/id_ed25519" -C "$(id -un)@$HOSTNAME"
-    # Hand the key to the SSH agent (gnome-keyring in the desktop session), which
+    # Hand the key to the SSH agent (`gcr-ssh-agent` in the desktop session), which
     # asks for the passphrase once and can remember it.
     ssh-add "$HOME/.ssh/id_ed25519"
     # Tokens from an older sign-in lack the scope to upload keys.
