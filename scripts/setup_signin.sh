@@ -159,6 +159,8 @@ if sign_in "GitHub CLI" "gh auth status --hostname github.com" \
       # only path that saves the passphrase in the keyring. Plain `ssh-add` asks in
       # the terminal and saves nothing.
       echo "In the SSH key prompt, select 'Automatically unlock this key whenever I’m logged in'."
+      echo "If the prompt closes and sign-in stalls after a mistyped passphrase, run this in a second terminal to reopen the prompt:"
+      echo "  secret-tool clear unique \"ssh-store:\$HOME/.ssh/id_ed25519\""
       ssh-add -T "$HOME/.ssh/id_ed25519.pub"
     else
       ssh-add "$HOME/.ssh/id_ed25519"
