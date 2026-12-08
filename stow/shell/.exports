@@ -19,7 +19,7 @@ export COLORTERM="truecolor"
 # SSH agent socket, provided by gcr-ssh-agent.
 # Enabled via `systemctl --user enable gcr-ssh-agent.socket` in scripts/setup_services.sh.
 # PAM unlocks the login keyring at SDDM login, and the SSH key passphrase is
-# read from it after being saved once at the first `ssh-add`.
+# read from it after being saved once in gcr-ssh-agent's first-use prompt.
 # ================================================================
 export SSH_AUTH_SOCK="${XDG_RUNTIME_DIR}/gcr/ssh"
 

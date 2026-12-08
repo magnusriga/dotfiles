@@ -151,6 +151,9 @@ fi
 # - `/etc/pam.d/sddm` as packaged names `pam_gnome_keyring`, which is not
 #   installed: without this change nothing unlocks the keyring at login and the
 #   first program to use it shows an unlock prompt.
+# - `/etc/pam.d/passwd`: `pam_oo7` in its password stack re-encrypts the keyring
+#   when `passwd` changes the login password. Without it the keyring keeps the
+#   old password and no longer unlocks at login.
 # - `oo7` ships no D-Bus activation file, so the service is enabled here.
 # - Without `oo7` (Ubuntu) gnome-keyring stays, with the PAM lines as packaged.
 if [ -e /usr/lib/security/pam_oo7.so ]; then
@@ -159,6 +162,10 @@ if [ -e /usr/lib/security/pam_oo7.so ]; then
     -e 's|^(-?password\s+optional\s+)pam_gnome_keyring\.so.*$|\1pam_oo7.so|' \
     -e 's|^(-?session\s+optional\s+)pam_gnome_keyring\.so.*$|\1pam_oo7.so auto_start|' \
     /etc/pam.d/sddm
+  # After the `password include system-auth` line, which sets the old and new password.
+  if ! grep -q 'pam_oo7\.so' /etc/pam.d/passwd; then
+    printf -- '-password\toptional\tpam_oo7.so\n' | sudo tee -a /etc/pam.d/passwd >/dev/null
+  fi
   systemctl --user enable oo7-daemon.service
 fi
 
