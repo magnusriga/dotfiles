@@ -116,6 +116,8 @@ if [ "$DISTRO" = "arch" ]; then
     fi
   done
 
+  # `gcr-4` provides the SSH agent, `gcr` the prompt in which it saves a key
+  # passphrase in the keyring (`gnome-keyring` used to pull it in).
   sudo pacman -Syu --noconfirm --needed \
     "${COMMON_PACKAGES[@]}" \
     "${HARDWARE_PACKAGES[@]}" \
@@ -163,7 +165,7 @@ if [ "$DISTRO" = "arch" ]; then
     layer-shell-qt nlohmann-json cpio vulkan-headers \
     gpu-screen-recorder \
     python-openai-whisper \
-    oo7 gcr-4 \
+    oo7 gcr-4 gcr \
     gvfs \
     figlet gum \
     xdg-desktop-portal-gtk \

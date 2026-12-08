@@ -145,7 +145,7 @@ unset file
 # enabled via `systemctl --user enable gcr-ssh-agent.socket` in
 # scripts/setup_services.sh. The `SSH_AUTH_SOCK` export lives in `.exports`.
 # PAM unlocks the login keyring at SDDM login, so the key passphrase is
-# read from it after being saved once at the first `ssh-add`.
+# read from it after being saved once in gcr-ssh-agent's first-use prompt.
 #
 # - Avoid when login shell started by sandboxed AI, e.g. `codex`.
 # NOTE: Do NOT start agent like below, when using agent forwarding,

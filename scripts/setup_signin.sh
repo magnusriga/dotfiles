@@ -153,9 +153,16 @@ if sign_in "GitHub CLI" "gh auth status --hostname github.com" \
     fi
     # A new key per machine, `ssh-keygen` asks for its passphrase.
     [ -f "$HOME/.ssh/id_ed25519" ] || ssh-keygen -t ed25519 -f "$HOME/.ssh/id_ed25519" -C "$(id -un)@$HOSTNAME"
-    # Hand the key to the SSH agent (`gcr-ssh-agent` in the desktop session), which
-    # asks for the passphrase once and can remember it.
-    ssh-add "$HOME/.ssh/id_ed25519"
+    # Hand the key to the SSH agent (`gcr-ssh-agent` in the desktop session).
+    if [ "$DISTRO" = "arch" ]; then
+      # A signature makes `gcr-ssh-agent` load the key through its own prompt, the
+      # only path that saves the passphrase in the keyring. Plain `ssh-add` asks in
+      # the terminal and saves nothing.
+      echo "In the SSH key prompt, select 'Automatically unlock this key whenever I’m logged in'."
+      ssh-add -T "$HOME/.ssh/id_ed25519.pub"
+    else
+      ssh-add "$HOME/.ssh/id_ed25519"
+    fi
     # Tokens from an older sign-in lack the scope to upload keys.
     gh ssh-key add "$HOME/.ssh/id_ed25519.pub" --title "$HOSTNAME" ||
       { gh auth refresh --hostname github.com --scopes admin:public_key && gh ssh-key add "$HOME/.ssh/id_ed25519.pub" --title "$HOSTNAME"; }
