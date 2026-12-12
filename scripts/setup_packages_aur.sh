@@ -23,7 +23,8 @@ if ! command -v yay >/dev/null; then
 fi
 
 # Never ask to clean or show diffs, remove build files afterwards.
-yay --save --answerclean None --answerdiff None --cleanafter
+# `-Y` only saves the settings: without an operation yay runs a full upgrade.
+yay -Y --save --answerclean None --answerdiff None --cleanafter
 
 # ==========================================================
 # AUR packages.
