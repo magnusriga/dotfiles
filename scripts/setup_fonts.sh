@@ -69,7 +69,7 @@ done
 
 # Google Fonts (github.com/google/fonts): `<file name>=<path in repository>`.
 GOOGLE_FONTS=(
-  "CalSans.ttf=ofl/calsans/CalSans%5BGEOM%2CSHRP%2CYTAS%2Copsz%2Cwght%5D.ttf"
+  "CalSans.ttf=ofl/calsans/CalSans%5BGEOM%2CSHRP%2Copsz%2Cwght%5D.ttf"
   "DMSans.ttf=ofl/dmsans/DMSans%5Bopsz%2Cwght%5D.ttf"
   "Manrope.ttf=ofl/manrope/Manrope%5Bwght%5D.ttf"
   "PlusJakartaSans.ttf=ofl/plusjakartasans/PlusJakartaSans%5Bwght%5D.ttf"
