@@ -200,7 +200,8 @@ if [ "$DISTRO" = "arch" ]; then
     mesa libnss_nis libxss libxtst \
     xorg-xauth xorg-server-xvfb \
     libxcb \
-    libevent ncurses
+    libevent ncurses \
+    zram-generator
 
   # Rust toolchain, managed by `rustup` (also used by AUR builds).
   rustup default stable
@@ -332,7 +333,8 @@ else
     lua5.4 \
     libgtk-4-dev libgtk4-layer-shell-dev libadwaita-1-dev libxml2-utils \
     libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev \
-    xauth xvfb
+    xauth xvfb \
+    systemd-zram-generator
 
   apt_get autoremove -y
 

@@ -54,6 +54,25 @@ if systemd_running && systemctl is-active --quiet systemd-udevd.service; then
   sudo udevadm trigger --action=change --subsystem-match=pci --attr-match=class='0x02*'
 fi
 
+# Swap on zram, the first swap tier on every machine, with the Arch Wiki's
+# setup: zram-generator with its defaults (half the RAM, at most 4 GiB,
+# priority 100) and zswap off, as zswap in front of zram keeps zram from being
+# used. Both take effect at the next boot. https://wiki.archlinux.org/title/Zram
+# A different zram configuration is replaced, and shown in the output first.
+zram_config=/etc/systemd/zram-generator.conf
+if [ -f "$zram_config" ] && ! cmp -s "$DOTFILES_DIR/etc/systemd/zram-generator.conf" "$zram_config"; then
+  echo "Replacing $zram_config with the zram-generator defaults. It was:"
+  sed 's/^/  /' "$zram_config"
+fi
+sudo install -D -m 0644 "$DOTFILES_DIR/etc/systemd/zram-generator.conf" "$zram_config"
+# zswap: turned off at every boot through its sysfs setting, and right away
+# where it is on (Zswap#Toggling zswap). Containers share the host's kernel.
+sudo install -D -m 0644 "$DOTFILES_DIR/etc/tmpfiles.d/zswap.conf" /etc/tmpfiles.d/zswap.conf
+if [ "$(cat /sys/module/zswap/parameters/enabled 2>/dev/null)" = "Y" ] &&
+  ! { command -v systemd-detect-virt >/dev/null && systemd-detect-virt --quiet --container; }; then
+  sudo systemd-tmpfiles --create /etc/tmpfiles.d/zswap.conf
+fi
+
 # ==========================================================
 # SDDM: `hyprlock` theme, mirrors the hyprlock lock screen.
 # - Theme source: `usr/share/sddm/themes/hyprlock`.
