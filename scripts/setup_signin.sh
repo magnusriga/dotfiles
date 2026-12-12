@@ -126,6 +126,14 @@ function github_ssh_works() {
   grep -q 'successfully authenticated' <<<"$greeting"
 }
 
+# Open the device approval in the desktop browser. The CLI also emits a QR
+# code and a one-time URL, neither of which belongs in setup logs.
+function connect_tailscale() {
+  sudo tailscale up --json |
+    jq --unbuffered -r '.AuthURL // empty' |
+    while IFS= read -r url; do xdg-open "$url" >/dev/null 2>&1 || return 1; done
+}
+
 # Print the fingerprint of public key line `$1`, nothing when it is not a valid key.
 function key_fingerprint() {
   [ -n "$1" ] || return 0
@@ -169,23 +177,6 @@ if sign_in "GitHub CLI" "gh auth status --hostname github.com" \
     gh ssh-key add "$HOME/.ssh/id_ed25519.pub" --title "$HOSTNAME" ||
       { gh auth refresh --hostname github.com --scopes admin:public_key && gh ssh-key add "$HOME/.ssh/id_ed25519.pub" --title "$HOSTNAME"; }
   fi
-
-  # sshd: authorise every SSH key of the GitHub account, so the other machines
-  # whose key is registered there can log in here. Keys already present are kept.
-  # The keys of an account are public: https://github.com/<login>.keys
-  touch "$HOME/.ssh/authorized_keys"
-  chmod 600 "$HOME/.ssh/authorized_keys"
-  if github_login=$(gh api user --jq .login) && github_keys=$(curl -fsS "https://github.com/$github_login.keys"); then
-    while IFS= read -r key; do
-      # Only a line that is a valid public key is ever written.
-      if [ -n "$(key_fingerprint "$key")" ] && ! grep -qxF "$key" "$HOME/.ssh/authorized_keys"; then
-        echo "$key" >>"$HOME/.ssh/authorized_keys"
-      fi
-    done <<<"$github_keys"
-  else
-    echo "[open] SSH keys from GitHub"
-    REMAINING+=("SSH keys from GitHub could not be fetched, nothing was added to ~/.ssh/authorized_keys: re-run $0")
-  fi
 fi
 
 if github_ssh_works; then
@@ -199,6 +190,13 @@ else
   echo "[open] GitHub SSH key"
   REMAINING+=("GitHub SSH key: needs the GitHub CLI sign-in and, for a key with a passphrase, the SSH agent of the desktop session")
 fi
+
+sign_in "Doppler" "doppler me" "doppler login --no-check-version --yes --scope /"
+if ! bash "$SCRIPTS_DIR/setup_ssh_access.sh"; then
+  REMAINING+=("SSH peer access: check the GitHub and Doppler sign-ins and re-run $SCRIPTS_DIR/setup_ssh_access.sh")
+fi
+
+sign_in "Tailscale" "tailscale status --json | jq -e '.BackendState == \"Running\"'" "connect_tailscale"
 
 # sshd with password login still on (effective setting): it was on before the setup, so it is only
 # turned off here, by you, and only when a key of another machine is authorised
@@ -233,9 +231,6 @@ fi
 # ==========================================================
 # 2. Secrets, cloud and infrastructure.
 # ==========================================================
-# No questions in front of the sign-in: `--no-check-version` (install the update?)
-# and `--yes` (open the browser?). Doppler's own prompts do not react to Ctrl-C.
-sign_in "Doppler" "doppler me" "doppler login --no-check-version --yes --scope /"
 
 # AWS (infrastructure and e-mail work, the agents' AWS tools): browser-based sessions, no static keys.
 if command -v aws >/dev/null; then

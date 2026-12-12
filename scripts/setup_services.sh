@@ -97,6 +97,7 @@ sudo systemctl enable \
   bluetooth.service \
   cups.socket \
   tuned.service \
+  tailscaled.service \
   docker.service \
   fwupd-refresh.timer \
   systemd-timesyncd.service
