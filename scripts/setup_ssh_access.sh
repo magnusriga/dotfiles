@@ -13,6 +13,14 @@ peers=$(jq -cer --arg host "$host" '
   end
 ' <<<"$policy") || die "Invalid SSH_TRUSTED_PEERS setting."
 
+# Print the fingerprint of key line `$1`, nothing when it is not a valid key.
+function fingerprint() {
+  ssh-keygen -lf /dev/stdin <<<"$1" 2>/dev/null | awk '{ print $2 }' || true
+}
+
+# `keys`: the keys this machine trusts. `revoked`: fingerprints of the
+# account's other keys, removed here because earlier setups added every key.
+revoked=""
 if [ "$peers" = "all" ]; then
   login=$(gh api --hostname github.com user --jq .login)
   keys=$(curl -fsS "https://github.com/$login.keys")
@@ -23,27 +31,56 @@ else
     [$keys[] | select(.title == $title)] |
     if length == 1 then .[0].key else error("expected one registered key per trusted peer") end
   ' <<<"$registered") || die "Check the trusted peer titles against the SSH keys on GitHub."
+  account=$(jq -r 'add // [] | .[].key' <<<"$registered") || die "Unexpected SSH key list from GitHub."
 fi
 
-[ -n "$keys" ] || exit 0
-while IFS= read -r key; do
-  ssh-keygen -lf /dev/stdin <<<"$key" >/dev/null || die "Invalid public key from GitHub."
-done <<<"$keys"
+trusted=""
+if [ -n "$keys" ]; then
+  while IFS= read -r key; do
+    key_fingerprint=$(fingerprint "$key")
+    [ -n "$key_fingerprint" ] || die "Invalid public key from GitHub."
+    trusted+="$key_fingerprint"$'\n'
+  done <<<"$keys"
+fi
+if [ -n "${account:-}" ]; then
+  while IFS= read -r key; do
+    key_fingerprint=$(fingerprint "$key")
+    [ -n "$key_fingerprint" ] || die "Invalid public key from GitHub."
+    if ! grep -qxF "$key_fingerprint" <<<"$trusted"; then revoked+="$key_fingerprint"$'\n'; fi
+  done <<<"$account"
+fi
+[ -n "$keys" ] || [ -n "$revoked" ] || exit 0
 
 umask 077
 mkdir -p "$HOME/.ssh"
 file="$HOME/.ssh/authorized_keys"
 touch "$file"
-chmod 600 "$file"
-# Serialize imports and recognize keys even when their local comment differs.
-exec 9>>"$file"
+# Serialize runs on the directory, because the file itself is replaced.
+exec 9<"$HOME/.ssh"
 flock 9
-installed=$(ssh-keygen -lf "$file" 2>/dev/null | awk '{ print $2 }' || true)
-while IFS= read -r key; do
-  fingerprint=$(ssh-keygen -lf /dev/stdin <<<"$key" | awk '{ print $2 }')
-  if ! grep -qxF "$fingerprint" <<<"$installed"; then
-    if [ -s "$file" ] && [ "$(tail -c 1 "$file" | wc -l)" -eq 0 ]; then printf '\n' >&9; fi
-    printf '%s\n' "$key" >&9
-    installed+=$'\n'"$fingerprint"
-  fi
-done <<<"$keys"
+# Keep every line except the account's revoked keys, then add the missing
+# trusted keys. Keys are matched by fingerprint, so local comments and
+# options do not matter. The file is replaced in one step, so sshd never
+# reads a partial file.
+new=$(mktemp "$file.XXXXXX")
+trap 'rm -f "$new"' EXIT
+installed=""
+while IFS= read -r line || [ -n "$line" ]; do
+  line_fingerprint=$(fingerprint "$line")
+  if [ -n "$line_fingerprint" ] && grep -qxF "$line_fingerprint" <<<"$revoked"; then continue; fi
+  printf '%s\n' "$line" >>"$new"
+  installed+="$line_fingerprint"$'\n'
+done <"$file"
+if [ -n "$keys" ]; then
+  while IFS= read -r key; do
+    key_fingerprint=$(fingerprint "$key")
+    if ! grep -qxF "$key_fingerprint" <<<"$installed"; then
+      printf '%s\n' "$key" >>"$new"
+      installed+="$key_fingerprint"$'\n'
+    fi
+  done <<<"$keys"
+fi
+if ! cmp -s "$new" "$file"; then
+  chmod 600 "$new"
+  mv -f "$new" "$file"
+fi
