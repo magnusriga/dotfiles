@@ -187,6 +187,8 @@ function optional_step() {
 # ==========================================================
 # Locale, timezone, keymap.
 required_step setup_system.sh
+# Swap file as overflow behind zram, before the heavy package installs.
+required_step setup_swap.sh
 # Official repositories, including hardware-specific packages.
 required_step setup_packages.sh
 # Software the official repositories do not have. Each script skips itself
