@@ -67,6 +67,7 @@ This repository is public. Nothing secret belongs in it: no tokens, keys, `rclon
 - **Arch**: once OpenAI's repository is in `pacman.conf` (for `chatgpt-bin`), every `pacman -Sy` needs that host to be reachable.
 - **Google Drive sign-in**: browser only, after the Doppler sign-in. Each remote uses its own Google OAuth client, read from Doppler project `dotfiles` (rclone's built-in client is being retired).
 - **Google Drive**: `rclone-mount@personal.service` and `rclone-mount@nfront-shared.service` (user units) mount the remotes under `~/google-drive` and retry until the network is up. `~/Documents` links into the personal drive.
+- **Tailscale**: setup installs the stable client and enables its service at boot. The sign-in step opens device approval in your browser. Join the same tailnet on both machines and enable MagicDNS there. Use `ssh <hostname>` across networks with the ordinary OpenSSH keys.
 - **SSH hosts**: `~/.ssh/config` is tracked here and public. Hosts of your own go in `~/.ssh/config.local`, which it includes.
 - **SSH key**: the sign-in step creates a new key per machine, hands it to the SSH agent and uploads it to GitHub. No key is carried between machines.
 - **Ubuntu** (26.04 or later): gets the same steps. Limits: Ubuntu's Hyprland is older than the Lua configuration in `stow/hypr` needs, and Ubuntu has no packages for `hyprsunset`, `matugen`, `waypaper`, `hyprshade`, `gpu-screen-recorder`, Zoom, Teams and the Catppuccin GTK theme, so the desktop is incomplete there.

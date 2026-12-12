@@ -126,6 +126,14 @@ function github_ssh_works() {
   grep -q 'successfully authenticated' <<<"$greeting"
 }
 
+# Open the device approval in the desktop browser. The CLI also emits a QR
+# code and a one-time URL, neither of which belongs in setup logs.
+function connect_tailscale() {
+  sudo tailscale up --json |
+    jq --unbuffered -r '.AuthURL // empty' |
+    while IFS= read -r url; do xdg-open "$url" >/dev/null 2>&1 || return 1; done
+}
+
 # Print the fingerprint of public key line `$1`, nothing when it is not a valid key.
 function key_fingerprint() {
   [ -n "$1" ] || return 0
@@ -187,6 +195,8 @@ sign_in "Doppler" "doppler me" "doppler login --no-check-version --yes --scope /
 if ! bash "$SCRIPTS_DIR/setup_ssh_access.sh"; then
   REMAINING+=("SSH peer access: check the GitHub and Doppler sign-ins and re-run $SCRIPTS_DIR/setup_ssh_access.sh")
 fi
+
+sign_in "Tailscale" "tailscale status --json | jq -e '.BackendState == \"Running\"'" "connect_tailscale"
 
 # sshd with password login still on (effective setting): it was on before the setup, so it is only
 # turned off here, by you, and only when a key of another machine is authorised
