@@ -8,7 +8,10 @@
 #   (zram-generator default 100) is above the swap file's.
 # - A machine that already has disk swap (a swap partition, Ubuntu's
 #   `/swap.img`, a swap file) is left alone.
-# - Size: the size of RAM, see `swap_size_gib`.
+# - Size: the size of RAM, see `swap_size_gib`. Only made when the disk
+#   keeps the wiki's room for `/var` next to it, see `SWAP_FREE_MARGIN_GIB`.
+# - Runs as the last bootstrap step: the packages and tools are installed by
+#   then, so the free space it checks is what the machine has left to grow.
 # - Sources: https://wiki.archlinux.org/title/Partitioning#Swap,
 #   https://wiki.archlinux.org/title/Swap#Swap_file.
 # ==========================================================
@@ -22,6 +25,19 @@ SWAP_PRIORITY=10
 # - `$1`: Memory in MiB.
 function swap_size_gib() {
   echo $((($1 + 1023) / 1024))
+}
+
+# Free space in GiB that must stay on `/` next to the swap file. The Arch Wiki
+# (Partitioning#/) sizes a root partition that holds a swap file as "adding
+# the size of your RAM to be able to hibernate and an additional 8–12 GiB for
+# /var": with the software already installed, the swap file takes the size
+# of RAM and the upper end of the `/var` allowance stays free.
+SWAP_FREE_MARGIN_GIB=12
+
+# Free space in MiB the swap file needs, printed: its size plus the margin.
+# - `$1`: Swap file size in GiB.
+function swap_needed_free_mib() {
+  echo $((($1 + SWAP_FREE_MARGIN_GIB) * 1024))
 }
 
 # ==========================================================
@@ -85,17 +101,23 @@ if [ -e "$SWAP_FILE" ]; then
   echo "Using $SWAP_FILE from an earlier run."
 else
   memory_mib=$(awk '$1 == "MemTotal:" { print int($2 / 1024) }' /proc/meminfo)
+  # Space available to users: on ext4 it leaves out the blocks reserved for
+  # root, which `sudo mkswap` could otherwise use up.
   free_mib=$(df --block-size=1M --output=avail "$(dirname "$SWAP_FILE")" | tail -n 1 | tr -d ' ')
   size_gib=$(swap_size_gib "$memory_mib")
-  if [ $((size_gib * 1024)) -gt "$free_mib" ]; then
-    warn "A swap file the size of RAM ($size_gib GiB) does not fit in the $((free_mib / 1024)) GiB free on /: no swap file. Free some space and re-run to get one."
+  needed_mib=$(swap_needed_free_mib "$size_gib")
+  if [ "$free_mib" -lt "$needed_mib" ]; then
+    warn "No swap file: it needs $((needed_mib / 1024)) GiB free on / (the size of RAM, $size_gib GiB, plus $SWAP_FREE_MARGIN_GIB GiB the Arch Wiki keeps for /var), and $((free_mib / 1024)) GiB is free. Free some space and re-run to get one."
     exit 0
   fi
   # Written under a temporary name and renamed when complete, so an
   # interrupted run never leaves a half-made file under the real name.
   # `mkswap --file` allocates every block and, on Btrfs, sets NOCOW.
   sudo rm -f "$SWAP_FILE.new"
-  sudo mkswap --uuid clear --size "${size_gib}GiB" --file "$SWAP_FILE.new" >/dev/null
+  if ! sudo mkswap --uuid clear --size "${size_gib}GiB" --file "$SWAP_FILE.new" >/dev/null; then
+    sudo rm -f "$SWAP_FILE.new"
+    die "mkswap could not create $SWAP_FILE.new, see the error above."
+  fi
   sudo mv "$SWAP_FILE.new" "$SWAP_FILE"
   echo "Created $SWAP_FILE with $size_gib GiB."
 fi
