@@ -13,7 +13,6 @@ format = """
 $username\
 $hostname\
 $localip\
-[ ](#DA6771)\
 ${custom.directory-with-git}\
 ${custom.directory-without-git}\
 $shlvl\
@@ -210,12 +209,14 @@ style_root = "bg:#DA6771"
 format = '[$user ]($style)'
 disabled = true
 
+# Machine name, shown locally and over SSH, with `ssh_symbol` in SSH sessions.
+# First segment of the powerline bar: it draws the left cap and the arrow into the directory segment.
 [hostname]
-show_always = true
-style_user = "bg:#DA6771"
-style_root = "bg:#DA6771"
-format = '[$user ]($style)'
-disabled = true
+ssh_only = false
+ssh_symbol = "🌐 "
+trim_at = "."
+style = "bold bg:#9A348E fg:#FFFFFF"
+format = '[ ](fg:#9A348E)[ $ssh_symbol$hostname ]($style)[](fg:#9A348E bg:#DA6771)'
 
 # An alternative to the username module which displays a symbol that
 # represents the current operating system
