@@ -46,7 +46,7 @@ COMMON_PACKAGES=(
   # Media, documents, graphics.
   ffmpeg imagemagick chafa potrace inkscape gimp evince gnuplot
   # Cloud and infrastructure.
-  terraform vault fuse3
+  terraform vault fuse3 tailscale
   # Desktop base: audio, network, bluetooth, power profiles, printing.
   pipewire pipewire-pulse pipewire-alsa pipewire-jack wireplumber
   bluez blueman
@@ -243,6 +243,12 @@ else
   sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
   echo "deb [arch=$arch signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $codename stable" |
     sudo tee /etc/apt/sources.list.d/docker.list >/dev/null
+
+  # Tailscale stable repository for the installed Ubuntu release.
+  curl -fsSL "https://pkgs.tailscale.com/stable/ubuntu/$codename.noarmor.gpg" |
+    sudo install -m 0644 /dev/stdin /usr/share/keyrings/tailscale-archive-keyring.gpg
+  curl -fsSL "https://pkgs.tailscale.com/stable/ubuntu/$codename.tailscale-keyring.list" |
+    sudo install -m 0644 /dev/stdin /etc/apt/sources.list.d/tailscale.list
 
   # Doppler CLI.
   curl -fsSL 'https://packages.doppler.com/public/cli/gpg.DE2A7741A397C129.key' | sudo gpg --dearmor --yes -o /etc/apt/keyrings/doppler.gpg
