@@ -4,34 +4,24 @@
 # Disk swap: a swap file as overflow behind zram.
 # - Heavy work (large type checks, several agents at once) then slows the
 #   machine down instead of the kernel killing processes for lack of memory.
-# - zram, where the OS installer set it up, stays the first tier: its
-#   priority (zram-generator default 100) is above the swap file's.
+# - zram (`setup_services.sh`) stays the first tier: its priority
+#   (zram-generator default 100) is above the swap file's.
 # - A machine that already has disk swap (a swap partition, Ubuntu's
 #   `/swap.img`, a swap file) is left alone.
-# - Size: see `swap_size_gib`.
+# - Size: the size of RAM, see `swap_size_gib`.
+# - Sources: https://wiki.archlinux.org/title/Partitioning#Swap,
+#   https://wiki.archlinux.org/title/Swap#Swap_file.
 # ==========================================================
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 # Below zram, which uses 100.
 SWAP_PRIORITY=10
 
-# Swap file size in GiB, printed. 0 means too little free disk space.
-# - Memory size, so the machine can hold about twice its memory.
-# - At least 16 GiB: a small machine needs the overflow most, and a single
-#   large type check alone needs more than 8 GiB.
-# - At most 64 GiB: more disk swap than that is too slow to be useful.
-# - At most a quarter of the free space on the filesystem, so a small disk
-#   keeps room for its data. Under 2 GiB is not worth having.
+# Swap file size in GiB, printed: the size of RAM (memory rounded up to
+# whole GiB), as the Arch Wiki advises for hibernation (Partitioning#Swap).
 # - `$1`: Memory in MiB.
-# - `$2`: Free space on the filesystem in MiB.
 function swap_size_gib() {
-  local memory_gib=$((($1 + 1023) / 1024)) disk_gib=$(($2 / 4 / 1024)) size
-  size=$memory_gib
-  [ "$size" -ge 16 ] || size=16
-  [ "$size" -le 64 ] || size=64
-  [ "$size" -le "$disk_gib" ] || size=$disk_gib
-  [ "$size" -ge 2 ] || size=0
-  echo "$size"
+  echo $((($1 + 1023) / 1024))
 }
 
 # ==========================================================
@@ -96,9 +86,9 @@ if [ -e "$SWAP_FILE" ]; then
 else
   memory_mib=$(awk '$1 == "MemTotal:" { print int($2 / 1024) }' /proc/meminfo)
   free_mib=$(df --block-size=1M --output=avail "$(dirname "$SWAP_FILE")" | tail -n 1 | tr -d ' ')
-  size_gib=$(swap_size_gib "$memory_mib" "$free_mib")
-  if [ "$size_gib" -eq 0 ]; then
-    warn "Only $((free_mib / 1024)) GiB free on /: no swap file. Free some space and re-run to get one."
+  size_gib=$(swap_size_gib "$memory_mib")
+  if [ $((size_gib * 1024)) -gt "$free_mib" ]; then
+    warn "A swap file the size of RAM ($size_gib GiB) does not fit in the $((free_mib / 1024)) GiB free on /: no swap file. Free some space and re-run to get one."
     exit 0
   fi
   # Written under a temporary name and renamed when complete, so an
