@@ -1,0 +1,17 @@
+# Remote desktop: the one way in to `wayvnc.service`, which shows this machine's
+# Hyprland desktop to a viewer on another machine and takes its keyboard and mouse.
+# - A unix socket in the user's runtime directory, never a network port. Only this
+#   user can open it, and another machine reaches it through SSH: `vnc <host>`
+#   (`usr/local/bin/vnc`).
+# - Not enabled and not started at login: `vnc` starts it over SSH when it connects.
+# - `FlushPending=yes`: a viewer that connects while no desktop session runs is
+#   turned away when `wayvnc` gives up, instead of starting it again and again.
+# https://www.freedesktop.org/software/systemd/man/latest/systemd.socket.html
+
+[Unit]
+Description=Remote desktop socket (wayvnc)
+
+[Socket]
+ListenStream=%t/wayvnc.sock
+SocketMode=0600
+FlushPending=yes

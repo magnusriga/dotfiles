@@ -165,6 +165,8 @@ fi
 # - `rclone-mount@<remote>.service`: Google Drive mounts.
 # - `nfront-codex-chrome.service` is not enabled: it needs the display, so
 #   `~/.codex/bin/ensure-nfront-codex-chrome` starts it when agents need it.
+# - `wayvnc.socket` (remote desktop) is not enabled: `vnc <host>` on the other
+#   machine starts it over SSH when it connects (`usr/local/bin/vnc`).
 # - `trash-empty.timer`: Daily removal of trashed files older than 30 days.
 # ==========================================================
 # Keyring on Arch: `oo7-daemon`, unlocked with the login password by `pam_oo7`.

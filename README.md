@@ -53,7 +53,7 @@ The machine is set up for user `magnus` (`-u <user>` to change), with the work r
 | `stow/<package>/` | Linked into `$HOME` with `stow --no-folding`, one package per application. Edit files here. |
 | `seed/` | Copied into `$HOME` once, never overwritten: config files that applications rewrite themselves (Claude Code and Codex settings, OBS, default applications). The agent settings give full access, and a Claude Code hook (`stow/claude/.claude/hooks/allow-permission-requests.sh`) answers the few prompts that mode still shows, so on a new machine no session waits on a permission prompt. Questions Claude asks on purpose and plan approval are still yours to answer. Change the live file, and copy it back here by hand when the change should reach new machines (never a rule that holds a token, password or signed URL). |
 | `etc/`, `usr/share/` | System files, installed as root-owned copies by `setup_services.sh` and `setup_sshd.sh` (sshd drop-in, logind, NetworkManager, netplan, SDDM theme). |
-| `usr/local/bin/` | `rpbcopy` and `rpbpaste` (clipboard over SSH), linked into `~/.local/bin` by `setup_dotfiles.sh`. `pbpaste-service` belongs to `host/mac`. |
+| `usr/local/bin/` | `rpbcopy` and `rpbpaste` (clipboard over SSH) and `vnc` (remote desktop of another machine), linked into `~/.local/bin` by `setup_dotfiles.sh`. `pbpaste-service` belongs to `host/mac`. |
 | `scripts/` | The bootstrap. `lib.sh` is sourced by every script. |
 | `host/mac/` | macOS settings, not used by the bootstrap. |
 
@@ -72,7 +72,14 @@ This repository is public. Nothing secret belongs in it: no tokens, keys, `rclon
 - **Google Drive sign-in**: browser only, after the Doppler sign-in. Each remote uses its own Google OAuth client, read from Doppler project `dotfiles` (rclone's built-in client is being retired).
 - **Google Drive**: `rclone-mount@personal.service` and `rclone-mount@nfront-shared.service` (user units) mount the remotes under `~/google-drive` and retry until the network is up. `~/Documents` links into the personal drive.
 - **Tailscale**: setup installs the stable client and enables its service at boot. The sign-in step opens device approval in your browser. Join the same tailnet on both machines and enable MagicDNS there. Use `ssh <hostname>` across networks with the ordinary OpenSSH keys.
+- **Remote desktop**: `vnc <host>` shows the Hyprland desktop of another machine set up from this repository in a window and controls it with this machine's keyboard and mouse, for example to sign in to a browser the agents over there use. `<host>` is whatever `ssh <host>` reaches.
+  - Everything travels through that SSH connection. On the other machine `wayvnc` listens on a unix socket in the user's runtime directory (`wayvnc.socket`, a user unit that `vnc` starts on its first visit) and never on a network port. It has no password or certificate of its own: your SSH access to the other machine is what lets you in.
+  - `wayvnc` runs only while a viewer is connected. It shows every monitor, side by side as Hyprland lays them out.
+  - A locked screen shows its lock screen: type the password there to unlock it.
+  - While the pointer is over the remote screen every key goes to the other machine, Hyprland shortcuts included. Move the pointer onto the viewer's menu bar or out of its window to use this machine's shortcuts again.
+  - After a reboot the other machine has no desktop session until someone logs in at its own keyboard. `vnc` then shows the error `wayvnc` gave.
+  - Sources: [wayvnc](https://github.com/any1/wayvnc/blob/master/wayvnc.scd), [systemd.socket](https://www.freedesktop.org/software/systemd/man/latest/systemd.socket.html), [ssh](https://man.openbsd.org/ssh), [gtk-vnc](https://gitlab.gnome.org/GNOME/gtk-vnc).
 - **SSH hosts**: `~/.ssh/config` is tracked here and public. Hosts of your own go in `~/.ssh/config.local`, which it includes.
 - **SSH key**: the sign-in step creates a new key per machine, hands it to the SSH agent and uploads it to GitHub. No key is carried between machines.
-- **Ubuntu** (26.04 or later): gets the same steps. Limits: Ubuntu's Hyprland is older than the Lua configuration in `stow/hypr` needs, and Ubuntu has no packages for `hyprsunset`, `matugen`, `waypaper`, `hyprshade`, `gpu-screen-recorder`, Zoom, Teams and the Catppuccin GTK theme, so the desktop is incomplete there.
+- **Ubuntu** (26.04 or later): gets the same steps. Limits: Ubuntu's Hyprland is older than the Lua configuration in `stow/hypr` needs, and Ubuntu has no packages for `hyprsunset`, `matugen`, `waypaper`, `hyprshade`, `gpu-screen-recorder`, Zoom, Teams and the Catppuccin GTK theme, so the desktop is incomplete there. The remote desktop needs `wayvnc` 0.10, which Ubuntu has from 26.10.
 - **Checks**: `shellcheck -x scripts/*.sh` (configuration in `.shellcheckrc`).
