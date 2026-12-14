@@ -36,10 +36,12 @@ ssh -M -S "$dir/ssh" -f -N -- "$host"
 remote_dir=$(ssh -S "$dir/ssh" -- "$host" 'systemctl --user start wayvnc.socket && systemctl --user reset-failed wayvnc.service && printf %s "$XDG_RUNTIME_DIR"')
 ssh -S "$dir/ssh" -O forward -L "$dir/desktop:$remote_dir/wayvnc.sock" -- "$host"
 
-# The viewer's standard output is discarded: besides progress lines it prints
-# clipboard text the other machine sends (`examples/gvncviewer.c` in gtk-vnc).
+# Two habits of the viewer (`examples/gvncviewer.c` in gtk-vnc) are kept private:
+# - It prints clipboard text the other machine sends, so its standard output is discarded.
+# - Its F11 key saves a picture of the remote screen to the working directory,
+#   so it runs inside the private directory, which is removed afterwards.
 viewer_status=0
-gvncviewer "$dir/desktop" >/dev/null || viewer_status=$?
+(cd "$dir" && gvncviewer "$dir/desktop" >/dev/null) || viewer_status=$?
 
 # `wayvnc` gives up when it has no desktop to show, e.g. when nobody has logged
 # in over there since the last boot. Its own words say what went wrong.
