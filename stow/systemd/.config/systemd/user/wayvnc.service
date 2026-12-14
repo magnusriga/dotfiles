@@ -1,0 +1,18 @@
+# Remote desktop server for the Hyprland session, https://github.com/any1/wayvnc.
+# - Started by `wayvnc.socket` when a viewer connects. `fd:3` is the listening
+#   socket systemd hands over, so `wayvnc` itself opens nothing.
+# - `--exit-on-disconnect` (see `wayvnc --help`): it exits when the viewer closes,
+#   so nothing runs between two visits.
+# - `--desktop`: every monitor is shown, side by side as Hyprland lays them out.
+# - `--name=%H`: the viewer's title bar shows this machine's name.
+# - It needs the display, which the Hyprland session exports to systemd
+#   (`hypr/hyprland.lua`). With no desktop session it exits with an error.
+# - `StartLimitIntervalSec=0`: every connection is a new start, and a start limit
+#   that is hit would take the socket down until someone starts it again by hand.
+
+[Unit]
+Description=Remote desktop server (wayvnc)
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=/usr/bin/wayvnc --exit-on-disconnect --desktop --name=%H fd:3

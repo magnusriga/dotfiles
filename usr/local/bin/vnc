@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+
+# ==========================================================
+# Remote desktop: shows the Hyprland desktop of another machine in a window
+# and controls it with this machine's keyboard and mouse.
+#
+#   vnc <host>
+#
+# - `<host>` is whatever `ssh <host>` reaches. Everything travels through that
+#   SSH connection, from a unix socket here to `wayvnc.socket` there
+#   (`stow/systemd/.config/systemd/user`). No network port is opened on either machine.
+# - While the pointer is over the remote screen, every key goes to the other
+#   machine, window manager shortcuts included. Move the pointer onto the
+#   viewer's menu bar or out of its window to use this machine's shortcuts.
+# - A locked screen over there shows its lock screen: type the password to unlock it.
+# ==========================================================
+set -euo pipefail
+
+if [ "$#" -ne 1 ]; then
+  echo "Usage: vnc <host>" >&2
+  exit 1
+fi
+host="$1"
+
+# Private directory for the SSH control socket and this end of the tunnel.
+dir=$(mktemp -d "$XDG_RUNTIME_DIR/vnc.XXXXXX")
+trap 'ssh -S "$dir/ssh" -O exit -- "$host" 2>/dev/null || true; rm -rf "$dir"' EXIT
+
+# One SSH connection in the background, shared by the commands below.
+ssh -M -S "$dir/ssh" -f -N -- "$host"
+
+# The socket over there lives in that user's runtime directory. Starting it is
+# what makes the desktop reachable, nothing listens before the first visit.
+# An error left by an earlier visit is cleared, so the check below sees this one.
+# shellcheck disable=SC2016 # Expanded on the other machine.
+remote_dir=$(ssh -S "$dir/ssh" -- "$host" 'systemctl --user start wayvnc.socket && systemctl --user reset-failed wayvnc.service && printf %s "$XDG_RUNTIME_DIR"')
+ssh -S "$dir/ssh" -O forward -L "$dir/desktop:$remote_dir/wayvnc.sock" -- "$host"
+
+# Two habits of the viewer (`examples/gvncviewer.c` in gtk-vnc) are kept private:
+# - It prints clipboard text the other machine sends, so its standard output is discarded.
+# - Its F11 key saves a picture of the remote screen to the working directory,
+#   so it runs inside the private directory, which is removed afterwards.
+viewer_status=0
+(cd "$dir" && gvncviewer "$dir/desktop" >/dev/null) || viewer_status=$?
+
+# `wayvnc` gives up when it has no desktop to show, e.g. when nobody has logged
+# in over there since the last boot. Its own words say what went wrong.
+if ssh -S "$dir/ssh" -- "$host" 'systemctl --user is-failed --quiet wayvnc.service'; then
+  echo "The remote desktop server on $host stopped with an error:" >&2
+  ssh -S "$dir/ssh" -- "$host" 'journalctl --user --unit wayvnc.service --invocation=0 --output=cat' >&2
+  exit 1
+fi
+exit "$viewer_status"

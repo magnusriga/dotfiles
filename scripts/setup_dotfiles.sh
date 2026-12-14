@@ -98,6 +98,8 @@ done < <(cd "$SEED_DIR" && find . -type f -printf '%P\0')
 # Clipboard over SSH, see `usr/local/bin/rpbcopy`.
 ln -sfn "$DOTFILES_DIR/usr/local/bin/rpbcopy" "$HOME/.local/bin/rpbcopy"
 ln -sfn "$DOTFILES_DIR/usr/local/bin/rpbpaste" "$HOME/.local/bin/rpbpaste"
+# Remote desktop of another machine, see `usr/local/bin/vnc`.
+ln -sfn "$DOTFILES_DIR/usr/local/bin/vnc" "$HOME/.local/bin/vnc"
 
 # Font cache, for the fonts linked or installed so far.
 fc-cache -f

@@ -61,6 +61,9 @@ COMMON_PACKAGES=(
   brightnessctl playerctl pavucontrol pasystray
   grim slurp wl-clipboard cliphist
   nwg-look nwg-displays
+  # Remote desktop (`usr/local/bin/vnc`): `wayvnc` serves this desktop, the viewer
+  # `gvncviewer` is in the lists below (Arch: part of `gtk-vnc`).
+  wayvnc
   gnome-control-center gnome-calculator gnome-calendar loupe
   qalculate-gtk file-roller tumbler
   papirus-icon-theme breeze qt6ct
@@ -141,6 +144,7 @@ if [ "$DISTRO" = "arch" ]; then
     curl-impersonate \
     zsh-completions zsh-doc \
     libxkbcommon-x11 wayland waypipe \
+    gtk-vnc \
     libreoffice-fresh \
     ctags \
     openssh \
@@ -313,6 +317,7 @@ else
     hcloud-cli kind resvg \
     tree-sitter-cli \
     libxkbcommon-x11-0 libwayland-client0 waypipe \
+    gvncviewer \
     libreoffice \
     universal-ctags \
     openssh-client openssh-server systemd-timesyncd \
