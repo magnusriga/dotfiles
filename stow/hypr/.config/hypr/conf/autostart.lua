@@ -6,7 +6,7 @@
 -- https://wiki.hypr.land/Configuring/Basics/Autostart/
 
 hl.on("hyprland.start", function()
-  -- Install missing hyprpm plugins (first login), then load them into the running compositor.
+  -- Install or rebuild hyprpm plugins when needed, then load them into the running compositor.
   hl.exec_cmd("~/.config/hypr/scripts/plugins.sh")
 
   -- Start Listeners, e.g. for gtk theme switches.

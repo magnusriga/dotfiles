@@ -43,7 +43,7 @@ The machine is set up for user `magnus` (`-u <user>` to change), with the work r
 | tmux, yazi, eza and delta plugins and themes | `setup_plugins.sh` | no |
 | Fonts no package provides | `setup_fonts.sh` | no |
 | Swap file as overflow behind zram, unless the machine already has disk swap | `setup_swap.sh` | yes |
-| Hyprland plugins (`hyprpm`): built at the first Hyprland login, as `hyprpm` needs a running session | `stow/hypr/.config/hypr/scripts/plugins.sh` | - |
+| Hyprland plugins (`hyprpm`): built at the first Hyprland login and rebuilt at the first login after a Hyprland update, as `hyprpm` needs a running session | `stow/hypr/.config/hypr/scripts/plugins.sh` | - |
 | Sign-ins, SSH key for GitHub, private repositories, Google Drive, `~/nfront` setup: in the desktop session after the reboot, opened by `stow/hypr/.config/hypr/scripts/signin.sh` | `setup_signin.sh` | - |
 
 ## Layout
